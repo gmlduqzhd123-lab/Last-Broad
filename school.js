@@ -312,7 +312,7 @@ function startQueuedQuestion(run = game.run) {
   save();
   render();
   playQuestion();
-  revealMobilePanel($('scene'));
+  revealPanel($('scene'));
   if (!$('journal').open && !$('review-dialog').open) {
     actionButton('confirmQuestion')?.focus({ preventScroll: true });
   }
@@ -420,7 +420,7 @@ function finishHandoff(run) {
   record(run.message);
   save();
   render();
-  revealMobilePanel($('scene'));
+  revealPanel($('scene'));
   actionButton('getBackup')?.focus({ preventScroll: true });
 }
 
@@ -477,7 +477,7 @@ function finishEndingScene(playClosing = true) {
   save();
   stopAudio();
   render();
-  revealMobilePanel($('ending-heading'));
+  revealPanel($('ending-heading'));
   $('ending-title').focus({ preventScroll: true });
   if (playClosing) playAudio(RESULT_SCENES[r.outcome].clip);
 }
@@ -543,7 +543,7 @@ function showBackupQuestion(scene) {
   recordBackupBeat('backupClip', scene.minute);
   save();
   render();
-  revealMobilePanel($('ending'));
+  revealPanel($('ending'));
   $('ending-title').focus({ preventScroll: mobileClock.matches });
   playAudio('backup');
 }
@@ -565,7 +565,7 @@ function playHoldNotice(scene) {
   const r = game.run;
   const duration = game.sound ? (r.briefed ? 10000 : 8500) : 5300;
   render();
-  revealMobilePanel($('ending'));
+  revealPanel($('ending'));
   $('ending-title').focus({ preventScroll: true });
   playEndingBeat(scene, endingFor(r).clip, duration, () => showHoldReceipts(scene));
 }
@@ -576,7 +576,7 @@ function showHoldReceipts(scene) {
   checkpointEnding(scene);
   save();
   render();
-  revealMobilePanel($('ending'));
+  revealPanel($('ending'));
   playEndingBeat(scene, 'holdStudent', 3800, () => showHoldAnswer(scene));
 }
 
@@ -586,7 +586,7 @@ function showHoldAnswer(scene) {
   checkpointEnding(scene);
   save();
   render();
-  revealMobilePanel($('ending'));
+  revealPanel($('ending'));
   playEndingBeat(scene, 'holdAnswer', game.sound ? 10800 : 4300, () => finishEndingScene(false));
 }
 
@@ -603,7 +603,7 @@ function showWinnerReactions(scene) {
     save();
   }
   render();
-  revealMobilePanel($('ending'));
+  revealPanel($('ending'), true);
   $('ending-title').focus({ preventScroll: true });
   playEndingBeat(scene, reaction.clip, reaction.duration, finishEndingScene);
 }
@@ -614,7 +614,7 @@ function beginWinnerAnnouncement(scene) {
   if (scene.kind === 'backup') recordBackupBeat('logBackupAnnounced', scene.minute);
   save();
   render();
-  revealMobilePanel($('ending'));
+  revealPanel($('ending'), true);
   $('ending-title').focus({ preventScroll: true });
   playEndingBeat(scene, WINNER_AUDIO[scene.kind], 2900, () => showWinnerReactions(scene));
 }
@@ -696,7 +696,7 @@ function step(message, apply = null, outcome = '', minutes = 1) {
   }
   save();
   render();
-  if (awaitingAnnouncementCheck(r)) revealMobilePanel($('announcement-check'));
+  if (awaitingAnnouncementCheck(r)) revealPanel($('announcement-check'));
   if (gradingQuiz()) focusGradeCard();
   else primaryAction()?.focus({ preventScroll: true });
 }
@@ -784,11 +784,13 @@ function actionChoices() {
   if (r.leaked) {
     const lastChance = lastBackupChance(r);
     const canLeaveNow = canStartBackup(r);
+    const compactRelay = canLeaveNow && mobileClock.matches && $('relay-incident');
     const clueWarning = lastChance ? 'finalClueCost' : canLeaveNow ? 'handoffClueCost' : '';
     if (canLeaveNow) {
       const explain = known('proof');
       const inHall = r.room === 'hall';
-      const detail = inHall ? 'handoffHallDetail' : explain ? 'handoffKnownDetail' : 'handoffDetail';
+      const detail = compactRelay ? (inHall ? 'relayHallDetail' : explain ? 'relayKnownDetail' : 'relayHandoffDetail')
+        : inHall ? 'handoffHallDetail' : explain ? 'handoffKnownDetail' : 'handoffDetail';
       offer('handoff', detail, () => {
         step(explain ? 'handoffKnownMessage' : 'handoffMessage', (run) => {
           briefJiu(run);
@@ -798,7 +800,7 @@ function actionChoices() {
           run.mic = false;
         });
         playHandoffNotice(r);
-      }, false, inHall ? 'handoffHall' : 'handoff');
+      }, false, inHall ? 'handoffHall' : compactRelay ? 'relayHandoff' : 'handoff');
     }
     if (r.assigned && !r.backup && r.elapsed <= 5) offer('getBackup', 'getDetail', () => {
       step('getMessage', (run) => { run.backup = true; });
@@ -807,8 +809,8 @@ function actionChoices() {
     if (r.backup && !r.returned && r.elapsed <= 6) offer('returnStudio', 'returnDetail', () => step('returnMessage', (run) => { run.room = 'studio'; run.returned = true; }));
     if (r.returned) offer('useBackup', lastChance ? 'finalBackupDetail' : 'useDetail',
       () => step('', briefJiu, 'backup'), false, lastChance ? 'finalBackupAir' : 'useBackup');
-    const holdDetail = lastChance ? 'finalHoldDetail' : canLeaveNow ? 'handoffHoldDetail' : 'holdDetail';
-    offer('hold', holdDetail, () => step('', briefJiu, 'held'), false, lastChance ? 'finalBackupHold' : 'hold');
+    const holdDetail = lastChance ? 'finalHoldDetail' : compactRelay ? 'relayHoldDetail' : canLeaveNow ? 'handoffHoldDetail' : 'holdDetail';
+    offer('hold', holdDetail, () => step('', briefJiu, 'held'), false, lastChance ? 'finalBackupHold' : compactRelay ? 'relayHold' : 'hold');
     if (r.room === 'studio' && !known('practice')) offer('practice', clueWarning || 'practiceDetail', () => step('practiceMessage', () => learn('practice')));
     if (r.room === 'studio' && !known('schedule')) offer('schedule', clueWarning || 'scheduleDetail', () => step('scheduleMessage', learnSchedule));
     return choices;
@@ -962,7 +964,7 @@ function gradingQuiz() {
 }
 
 function focusGradeCard() {
-  revealMobilePanel($('answer-cards'));
+  revealPanel($('answer-cards'));
   $('answer-list').querySelector('[data-grade-team]')?.focus({ preventScroll: true });
 }
 
@@ -971,7 +973,7 @@ function gradeAnswer(kind, answer) {
   if (answer !== QUIZ[kind].correct) {
     gradeFeedback = QUIZ[kind].hint;
     text('grade-feedback', gradeFeedback);
-    revealMobilePanel($('answer-cards'));
+    revealPanel($('answer-cards'));
     return;
   }
   gradeFeedback = '';
@@ -982,7 +984,7 @@ function gradeAnswer(kind, answer) {
   endingScene.beat = 'winnerReady';
   save();
   render();
-  revealMobilePanel($('announcement-check'));
+  revealPanel($('announcement-check'));
   $('backup-announce').focus({ preventScroll: true });
 }
 
@@ -1124,6 +1126,18 @@ function liveEndingView() {
 function renderScene(live = liveEndingView()) {
   const r = game.run;
   const paused = endingScene?.paused;
+  const relay = Boolean($('relay-incident') && r.leaked && r.elapsed === CUE_TIME && !r.outcome);
+  document.body.dataset.relay = String(relay);
+  $('relay-incident')?.toggleAttribute('hidden', !relay);
+  $('relay-student')?.toggleAttribute('hidden', !relay);
+  $('relay-jiu')?.toggleAttribute('hidden', !relay || incidentOpening);
+  const relayRooms = $('relay-rooms');
+  if (relayRooms) {
+    const showFinal = !paused && ['announce', 'winnerReaction'].includes(endingScene?.beat);
+    $('relay-ending-rooms').hidden = !showFinal;
+    const roomSlot = $(showFinal ? 'relay-ending-rooms' : 'relay-incident-rooms');
+    if (relayRooms.parentElement !== roomSlot) roomSlot.append(relayRooms);
+  }
   const announcementStandby = inAnnouncementStandby(r);
   const ready = announcementStandby && (announcementSignal === 2 || r.announcementReady);
   const questionStandby = !r.outcome && r.swapBriefPending;
@@ -1137,7 +1151,7 @@ function renderScene(live = liveEndingView()) {
   const published = !live || live.published;
   $('scoreboard').textContent = scoreLine(published ? r.outcome : '');
   $('public-score-pending').hidden = !r.checked || Boolean(r.outcome && published);
-  text('scene-line', paused ? 'endingPaused' : live ? live.line
+  text('scene-line', relay ? 'relayStudentLine' : paused ? 'endingPaused' : live ? live.line
     : r.outcome ? RESULT_SCENES[r.outcome].text : r.swapBriefPending ? 'swapBriefScene' : r.queued && r.elapsed === CUE_TIME ? 'questionClip'
       : r.leaked && r.elapsed === CUE_TIME && incidentOpening ? (r.leakMicOff ? 'leakOpeningOff' : 'leakOpeningOn')
       : leadIn && waiting ? leadIn.caption
@@ -1164,6 +1178,7 @@ function renderScene(live = liveEndingView()) {
     : questionStandby ? 'cueSwapped' : r.assigned ? 'consoleHeld'
     : r.leaked ? 'consoleAccident' : pendingQuestion ? 'questionDeliveryStatus' : r.elapsed >= CUE_TIME ? 'consoleClean' : 'consoleReady'));
   text('mic-status', micState);
+  if (relay) text('relay-mic', 'relayMic', t(r.leakMicOff ? 'off' : 'open'));
   text('file-status', file);
   text('headphone-status', announcementStandby ? 'announcementTalkback' : 'private');
   $('mic-channel').dataset.state = micState === 'off' ? 'off' : 'live';
@@ -1179,7 +1194,10 @@ function renderScene(live = liveEndingView()) {
   $('opening-record').hidden = !openingRecord;
   const monitorSlot = openingRecord ? $('opening-monitor') ?? $('opening-record') : $('console-monitor');
   if ($('monitor-controls').parentElement !== monitorSlot) monitorSlot.append($('monitor-controls'));
-  if (manualRecording?.button !== $('monitor')) text('monitor-label', openingRecord ? 'openingRecordListen' : monitorInfo()[0]);
+  const monitor = $('monitor');
+  if (relay && monitor.parentElement !== $('relay-replay-slot')) $('relay-replay-slot').append(monitor);
+  if (!relay && monitor.parentElement !== $('monitor-controls')) $('monitor-controls').prepend(monitor);
+  if (manualRecording?.button !== monitor) text('monitor-label', relay ? 'relayReplay' : openingRecord ? 'openingRecordListen' : monitorInfo()[0]);
   if (openingRecord) $('monitor').setAttribute('aria-describedby', 'opening-record-copy');
   else $('monitor').removeAttribute('aria-describedby');
   $('monitor').disabled = Boolean(live || r.swapBriefPending || r.handoffPending);
@@ -1408,8 +1426,8 @@ function renderMobileControls(focused) {
   if (mobileActions.contains(focused)) focused.focus({ preventScroll: true });
 }
 
-function revealMobilePanel(panel) {
-  if (!mobileClock.matches || !panel?.getClientRects().length || document.querySelector('dialog[open]')) return;
+function revealPanel(panel, includeDesktop = false) {
+  if ((!includeDesktop && !mobileClock.matches) || !panel?.getClientRects().length || document.querySelector('dialog[open]')) return;
   const top = Math.max(0, $('mobile-status')?.getBoundingClientRect().bottom ?? 0);
   const bottom = mobileActions && !mobileActions.hidden ? mobileActions.getBoundingClientRect().top : window.innerHeight;
   const rect = panel.getBoundingClientRect();
@@ -1420,6 +1438,7 @@ function revealMobilePanel(panel) {
 
 function render() {
   const focused = document.activeElement;
+  const wasRelay = document.body.dataset.relay === 'true';
   restoreMobileControls();
   const r = game.run;
   const live = liveEndingView();
@@ -1462,6 +1481,7 @@ function render() {
   renderChoices();
   renderEnding(live);
   renderMobileControls(focused);
+  if (!wasRelay && document.body.dataset.relay === 'true') revealPanel($('scene'));
   logRows('history-list');
   if ($('review-dialog').open) logRows('review-list');
 }
@@ -1683,7 +1703,7 @@ function playMonitor() {
   const [, caption, clip] = monitorInfo();
   monitorSelection = caption;
   render();
-  revealMobilePanel($('monitor-caption'));
+  if (document.body.dataset.relay !== 'true') revealPanel($('monitor-caption'));
   if (clip === 'question' && awaitingQuestion(game.run)) playQuestion(true, button);
   else if (clip === 'leak') playIncident(true, null, button);
   else playAudio(clip, true, null, { button });

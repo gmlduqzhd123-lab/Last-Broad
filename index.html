@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=20">
-  <script defer src="./school-copy.js?v=20"></script>
-  <script defer src="./school.js?v=20"></script>
+  <link rel="stylesheet" href="./school.css?v=21">
+  <script defer src="./school-copy.js?v=21"></script>
+  <script defer src="./school.js?v=21"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -91,7 +91,28 @@
           </div>
           <p id="public-score-pending" data-t="publicPending" hidden>교실 점수판 · 발표 대기</p>
           <h1 id="game-title" data-t="title">정답이 먼저 나갔다</h1>
-          <p id="scene-line" role="status"></p>
+          <section class="relay-incident" id="relay-incident" aria-labelledby="relay-answer" hidden>
+            <div class="relay-voice">
+              <p class="relay-feed"><i aria-hidden="true"></i><span data-t="relayFeed">두 교실 스피커 · 송출 중</span></p>
+              <h2 class="relay-answer" id="relay-answer"><span data-t="relayAnswerStart">“정답은 </span><em data-t="relayAnswerNumber">3번</em><span data-t="relayAnswerEnd">입니다.”</span></h2>
+              <p class="relay-mic" id="relay-mic"></p>
+              <div class="relay-replay" id="relay-replay-slot"></div>
+            </div>
+            <div id="relay-incident-rooms">
+              <figure class="relay-rooms" id="relay-rooms">
+                <img src="./media/relay-classrooms.webp" width="1536" height="1024" alt="" fetchpriority="low" decoding="async">
+                <figcaption>
+                  <span class="relay-blue" data-t="classroomBlue">파랑 교실</span>
+                  <span class="relay-yellow" data-t="classroomYellow">노랑 교실</span>
+                </figcaption>
+              </figure>
+            </div>
+          </section>
+          <div class="scene-dialogue">
+            <strong id="relay-student" data-t="relayStudent" hidden>교실 학생</strong>
+            <p id="scene-line" role="status"></p>
+            <p id="relay-jiu" data-t="relayJiu" hidden>지우 “새 문제는 12:39까지야. 방송은 내가 맡을게.”</p>
+          </div>
           <p id="handoff-student" class="pre-broadcast-line" data-t="handoffStudent" role="status" hidden></p>
           <p id="fast-wait-summary" class="pre-broadcast-line" data-t="fastWaitSummary" role="status" hidden></p>
           <p id="pre-broadcast-line" class="pre-broadcast-line" role="status" hidden></p>
@@ -198,6 +219,7 @@
             <button class="primary" id="ending-resume" type="button" data-t="endingResume">이어서 보기</button>
           </div>
           <p id="ending-caption" role="status"></p>
+          <div id="relay-ending-rooms" hidden></div>
           <ul class="backup-options" id="backup-options" aria-labelledby="ending-caption" hidden></ul>
           <ul class="hold-receipts" id="hold-receipts" hidden>
             <li data-t="holdBlueReceipt">파랑 교실 · 안내 수신</li>
@@ -334,6 +356,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v20.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v21.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>
