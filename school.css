@@ -101,7 +101,7 @@ body[data-relay="true"] .scene-dialogue {
   padding: 8px 10px; border-inline-start: 2px solid #d28c91; background: #2d263b;
 }
 body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
-#relay-student { color: var(--red); font-size: .78rem; white-space: nowrap; }
+#relay-speaker { color: var(--red); font-size: .8rem; white-space: nowrap; }
 #relay-jiu { grid-column: 2; color: var(--muted); font-size: .82rem; }
 .relay-incident {
   display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: center;
@@ -109,11 +109,15 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
 }
 .relay-voice { display: grid; align-content: center; gap: 5px; }
 .relay-feed { display: flex; align-items: center; gap: 6px; color: var(--red); font-size: .81rem; font-weight: 750; }
-.relay-feed i { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--red); }
+.relay-feed i { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: currentColor; }
+.relay-feed[data-phase="student"] { color: var(--mint); }
+.relay-feed:is([data-phase="jiu"], [data-phase="ready"]) { color: var(--gold); }
 .relay-answer { font-size: clamp(1.85rem, 4.8vw, 3.9rem); font-weight: 850; line-height: 1.12; letter-spacing: -.068em; word-break: keep-all; }
 .relay-answer em { color: var(--red); font-style: normal; }
 .relay-mic { color: var(--muted); font-size: .8rem; }
-.relay-replay .listen { width: max-content; color: var(--paper); margin-top: 5px; }
+.relay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 3px; }
+.relay-controls .listen { width: max-content; color: var(--paper); }
+.relay-compare.listen { grid-template-columns: minmax(0, 1fr) auto; }
 .relay-rooms {
   position: relative; margin: 0; height: clamp(150px, calc(100dvh - 410px), 270px);
   border: 1px solid #75678b; border-radius: 8px; overflow: hidden; background: #2e2841;
@@ -127,10 +131,20 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
 .relay-blue { color: #d4e8ff; background: #192c4bf2; }
 .relay-yellow { color: #fff1c3; background: #523a22f2; }
 #relay-ending-rooms .relay-rooms { height: clamp(106px, 21dvh, 170px); margin-block: 6px; }
+#relay-prep-rooms .relay-rooms { height: clamp(95px, 17dvh, 160px); }
+.relay-score {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 9px;
+  padding: 5px 8px; color: var(--muted); font-size: .83rem; background: var(--deep);
+  border: 1px solid var(--line); border-radius: 7px;
+}
+.relay-score strong { color: var(--paper); font: 750 .93rem/1.3 var(--mono); }
+.relay-score[data-published="true"] { border-color: #6c9c8d; color: var(--mint); }
+.relay-score[data-published="true"] strong { color: var(--mint); }
 #ending:has(#relay-ending-rooms:not([hidden])) #winner-reactions li[data-team="blue"] { order: -1; }
 @media (min-width: 701px) {
   body[data-relay="true"] #actions { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
   body[data-relay="true"] #actions > .action[data-primary="true"] { grid-column: auto; }
+  body[data-announcement="true"] .play-grid,
   .play-grid:has(#ending[data-beat="question"]:not([hidden]), #relay-ending-rooms:not([hidden])) {
     grid-template-areas: "choices console" "scene console" "history history";
   }
@@ -193,6 +207,8 @@ body[data-incident="true"] .cue { color: var(--red); }
 #yellow-announcement span { color: var(--gold); }
 #announcement-line { margin-top: 6px; color: var(--mint); font-size: .87rem; }
 #announcement-check { order: -1; }
+#announcement-check .classroom-list { margin-top: 7px; }
+#announcement-check :is(#backup-announce, [data-action="announce"]) { width: 100%; margin-top: 8px; }
 body[data-announcement="true"] .answer-cards { order: 2; }
 .score-slip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin: 8px 0 0; padding: 6px 8px; border-inline-start: 2px solid var(--gold); background: var(--deep); font-size: .82rem; }
 .score-slip dd { margin: 0; font-weight: 700; }
@@ -259,7 +275,7 @@ button[data-action="askEnvelope"] { grid-column: 1 / -1; }
 .winner-reactions p { margin-top: 3px; line-height: 1.4; }
 .ending h2 { margin: 4px 0 8px; font-size: clamp(1.45rem, 3vw, 2.3rem); letter-spacing: -.04em; }
 .ending-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; }
-.ending-heading:has(#ending-epilogue:not([hidden])) { margin-bottom: 8px; }
+.ending-heading:has(:is(#ending-epilogue, #replay-announcement):not([hidden])) { gap: 4px 10px; margin-bottom: 8px; }
 .ending #ending-caption { font-weight: 700; color: var(--gold); min-height: 1.65em; margin-bottom: 6px; white-space: pre-line; }
 .backup-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
 .backup-options li { padding: 5px 8px; border: 1px solid #566c69; border-radius: 6px; background: var(--deep); }
@@ -343,6 +359,11 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   padding-block-end: env(safe-area-inset-bottom); border-radius: 12px 12px 0 0;
 }
 .other-actions-dialog .actions { grid-template-columns: minmax(0, 1fr); }
+.investigation-confirm { width: min(450px, calc(100% - 20px)); }
+.investigation-confirm h2 { color: var(--red); }
+.investigation-confirm :is(h2, p, button):lang(ko) { word-break: keep-all; }
+.investigation-confirm .dialog-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: stretch; }
+.investigation-confirm .dialog-actions button { padding-inline: 7px; font-size: .88rem; }
 @media (max-width: 700px) {
   html { scroll-padding-top: calc(52px + env(safe-area-inset-top)); scroll-padding-bottom: calc(var(--mobile-actions-height, 0px) + 8px); }
   body { padding-block-end: var(--mobile-actions-height, 0px); }
@@ -367,7 +388,7 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   #game:has(.mobile-clock-slot:not(:empty)) .hud { grid-template-columns: minmax(0, 1fr); }
   .loop-goals { margin-bottom: 8px; padding: 8px; }
   .play-grid { grid-template-columns: 1fr; grid-template-areas: "scene" "console" "choices" "history"; gap: 8px; }
-  body[data-relay="true"] .hud { display: none; }
+  body:is([data-relay="true"], [data-announcement="true"], [data-winner-relay="true"]) .hud { display: none; }
   body[data-relay="true"]:has(#other-actions-open:not([hidden])) #actions-home { display: none; }
   body[data-relay="true"] #scene .scene-inner { padding: 7px 8px; }
   .relay-incident { grid-template-columns: minmax(0, 1fr); gap: 5px; margin-block: 5px 6px; }
@@ -378,9 +399,9 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   .relay-feed { grid-area: feed; font-size: .7rem; }
   .relay-answer { grid-area: answer; font-size: clamp(1.42rem, 5.4vw, 2.35rem); }
   .relay-mic { grid-area: mic; font-size: .68rem; }
-  .relay-replay { grid-area: replay; }
-  .relay-replay .listen { display: flex; width: 100%; margin: 0; padding: 4px 6px; font-size: .72rem; line-height: 1.3; word-break: keep-all; }
-  .relay-replay .listen small { display: none; }
+  .relay-controls { display: grid; grid-area: replay; margin: 0; }
+  .relay-controls .listen { display: flex; width: 100%; padding: 4px 6px; font-size: .75rem; line-height: 1.28; word-break: keep-all; }
+  .relay-controls .listen small { display: none; }
   .relay-rooms { height: clamp(104px, calc(100dvh - 425px), 210px); }
   .relay-rooms figcaption { inset: 5px 5px auto; gap: 9px; }
   .relay-rooms figcaption span { padding: 2px 5px; font-size: .71rem; }
@@ -388,6 +409,8 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   body[data-relay="true"] :is(#scene-line, #relay-jiu) { font-size: .79rem; line-height: 1.36; word-break: keep-all; }
   #relay-jiu { grid-column: auto; }
   #relay-ending-rooms .relay-rooms { height: clamp(80px, 17dvh, 138px); }
+  #relay-prep-rooms .relay-rooms { height: clamp(74px, 16dvh, 126px); }
+  body[data-winner-relay="true"] #ending-skip { width: 100%; }
   .scene { min-height: 125px; }
   .scene-inner { padding: 9px 10px; }
   #game-title { font-size: clamp(1.32rem, 5vw, 1.8rem); margin-block: 2px 4px; }
