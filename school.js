@@ -33,6 +33,12 @@ const CLUES = {
   proof: { title: 'proofClue', fact: 'proofFact' },
 };
 const RECORDINGS = ['leak', 'practice', 'finalQuestion', 'door'];
+const RECORDING_TAILS = {
+  leak: { seconds: 1.3, caption: 'pencilTailClip' },
+  practice: { seconds: 1.3, caption: 'pencilTailClip' },
+  finalQuestion: { seconds: 3.2, caption: 'questionTailClip' },
+  door: { seconds: 1, caption: 'doorClip' },
+};
 const ENDINGS = {
   held: { title: 'endHeldTitle', caption: 'endHeldCaption', story: 'endHeldStory', clip: 'hold' },
   backup: { title: 'endBackupTitle', caption: 'winnerBackupCaption', story: 'endBackupStory', clip: 'backupRestart' },
@@ -87,6 +93,8 @@ const newRun = () => ({
 });
 const $ = (id) => document.getElementById(id);
 const clock = (elapsed) => '12:' + (32 + elapsed);
+const actionButton = (id) => document.querySelector(`[data-action="${id}"]`);
+const primaryAction = () => document.querySelector('[data-primary="true"]');
 
 function load() {
   const fresh = {
@@ -167,6 +175,8 @@ let gradeFeedback = '';
 let monitorSelection;
 const selected = new Set();
 const mobileClock = window.matchMedia('(max-width: 700px)');
+const mobileActions = $('mobile-actions');
+let dockedControls = [];
 let comparisonFeedback = '';
 let selectedSource = '';
 
@@ -189,11 +199,16 @@ function stopAudio() {
   audio.pause();
   audio = null;
 }
-function playAudio(id, explicit = false, after = null) {
+function playAudio(id, explicit = false, after = null, tailSeconds = 0) {
   stopAudio();
   if ((!game.sound && !explicit) || !AUDIO[id]) return;
   const player = new Audio('audio/school-' + AUDIO[id] + '.mp3');
   audio = player;
+  if (tailSeconds) {
+    player.addEventListener('loadedmetadata', () => {
+      if (audio === player && Number.isFinite(player.duration)) player.currentTime = Math.max(0, player.duration - tailSeconds);
+    }, { once: true });
+  }
   if (after) player.addEventListener('ended', () => { if (audio === player) after(); }, { once: true });
   player.play().catch(() => { /* Captions provide the same clues when sound is unavailable. */ });
   return player;
@@ -245,8 +260,9 @@ function startQueuedQuestion(run = game.run) {
   save();
   render();
   playQuestion();
+  revealMobilePanel($('scene'));
   if (!$('journal').open && !$('review-dialog').open) {
-    $('actions').querySelector('[data-action="confirmQuestion"]')?.focus({ preventScroll: true });
+    actionButton('confirmQuestion')?.focus({ preventScroll: true });
   }
 }
 
@@ -273,7 +289,7 @@ function startAnnouncementSignals(run) {
     render();
     if (canPlay()) {
       playAudio('readyBlue');
-      $('actions').querySelector('[data-action="confirmAnnouncement"]')?.focus({ preventScroll: true });
+      actionButton('confirmAnnouncement')?.focus({ preventScroll: true });
     }
   };
   setTimeout(() => {
@@ -350,7 +366,8 @@ function finishHandoff(run) {
   record(run.message);
   save();
   render();
-  $('actions').querySelector('[data-action="getBackup"]')?.focus({ preventScroll: true });
+  revealMobilePanel($('scene'));
+  actionButton('getBackup')?.focus({ preventScroll: true });
 }
 
 function playHandoffNotice(run) {
@@ -367,7 +384,7 @@ function askAboutEnvelope() {
   save();
   render();
   playAudio('teacherEnvelope');
-  $('actions').querySelector('[data-primary="true"]')?.focus({ preventScroll: true });
+  primaryAction()?.focus({ preventScroll: true });
 }
 
 const canStartBackup = (run) => run.leaked && !run.assigned && run.elapsed === CUE_TIME;
@@ -406,6 +423,7 @@ function finishEndingScene(playClosing = true) {
   save();
   stopAudio();
   render();
+  revealMobilePanel($('ending-heading'));
   $('ending-title').focus({ preventScroll: true });
   if (playClosing) playAudio(RESULT_SCENES[r.outcome].clip);
 }
@@ -453,7 +471,7 @@ function startClassrooms(kind) {
     }
     render();
     if (scene.phase === 'ready' && !ending && !$('journal').open && !$('review-dialog').open) {
-      $('actions').querySelector('[data-action="closeAnswers"]')?.focus({ preventScroll: true });
+      actionButton('closeAnswers')?.focus({ preventScroll: true });
     }
   }
   const firstAnswerLogged = ending && run.log.some((entry) => entry.text === 'logBackupFirstAnswer');
@@ -471,7 +489,8 @@ function showBackupQuestion(scene) {
   recordBackupBeat('backupClip', scene.minute);
   save();
   render();
-  $('ending-title').focus();
+  revealMobilePanel($('ending'));
+  $('ending-title').focus({ preventScroll: mobileClock.matches });
   playAudio('backup');
 }
 
@@ -618,8 +637,9 @@ function step(message, apply = null, outcome = '', minutes = 1) {
   }
   save();
   render();
+  if (awaitingAnnouncementCheck(r)) revealMobilePanel($('announcement-check'));
   if (gradingQuiz()) focusGradeCard();
-  else $('actions').querySelector('[data-primary="true"]')?.focus({ preventScroll: true });
+  else primaryAction()?.focus({ preventScroll: true });
 }
 
 function rewind(reason = '', goal = '') {
@@ -805,8 +825,11 @@ function actionChoices() {
       });
     }, false, revisit ? 'hallRevisit' : 'hallVisit');
   }
-  const waitingForLeak = activeGoal() === 'backup' || activeGoal() === 'held';
-  if (activeGoal() === 'backup' && retryEnvelopeAirtime() && r.room === 'studio' && !r.mic && r.elapsed > 0 && r.elapsed < CUE_TIME - 1) {
+  const goal = activeGoal();
+  const waitingForLeak = goal === 'backup' || goal === 'held';
+  const choseLeakRoute = r.goal === 'backup' || r.goal === 'held';
+  const retryingEnvelope = goal === 'backup' && retryEnvelopeAirtime();
+  if ((choseLeakRoute || retryingEnvelope) && r.room === 'studio' && !r.mic && r.elapsed > 0 && r.elapsed < CUE_TIME - 1) {
     const cost = CUE_TIME - r.elapsed;
     choices.unshift({ id: 'waitUntilLeak', detail: 'fastWaitDetail', cost, run: () => step('logFastWait', null, '', cost) });
   }
@@ -874,6 +897,7 @@ function gradingQuiz() {
 }
 
 function focusGradeCard() {
+  revealMobilePanel($('answer-cards'));
   $('answer-list').querySelector('[data-grade-team]')?.focus({ preventScroll: true });
 }
 
@@ -882,6 +906,7 @@ function gradeAnswer(kind, answer) {
   if (answer !== QUIZ[kind].correct) {
     gradeFeedback = QUIZ[kind].hint;
     text('grade-feedback', gradeFeedback);
+    revealMobilePanel($('answer-cards'));
     return;
   }
   gradeFeedback = '';
@@ -892,14 +917,25 @@ function gradeAnswer(kind, answer) {
   endingScene.beat = 'winnerReady';
   save();
   render();
+  revealMobilePanel($('announcement-check'));
   $('backup-announce').focus({ preventScroll: true });
 }
+
+const showingAnnouncementPrep = (run) => inAnnouncementStandby(run) || endingScene?.beat === 'winnerReady';
 
 function renderAnswers() {
   const r = game.run;
   const grading = gradingQuiz();
   const kind = grading || (r.outcome === 'backup' && (r.checked || !endingScene) ? 'backup'
     : r.outcome === 'clean' || (!r.outcome && r.queued && r.answersClosed) ? 'clean' : null);
+  const scoreSlip = $('score-slip');
+  const prep = showingAnnouncementPrep(r);
+  const scores = $(prep ? 'announcement-scores' : 'answer-scores');
+  if (scores && scoreSlip.parentElement !== scores) scores.append(scoreSlip);
+  if ($('private-score-label')) {
+    text('private-score-label', prep ? 'prepPrivateScore' : 'privateScoreLabel');
+    text('pending-public-label', prep ? 'prepPublicScore' : 'publicPending');
+  }
   $('answer-cards').hidden = !kind;
   if (!kind) return;
   const quiz = QUIZ[kind];
@@ -908,7 +944,7 @@ function renderAnswers() {
   text('grade-question', quiz.question);
   text('grade-prompt', kind === 'clean' ? 'gradePrompt' : 'gradeBackupPrompt');
   text('grade-feedback', gradeFeedback);
-  $('score-slip').hidden = !r.checked || Boolean(r.outcome && (!endingScene || endingScene.beat === 'winnerReaction'));
+  scoreSlip.hidden = !r.checked || Boolean(r.outcome && (!endingScene || endingScene.beat === 'winnerReaction'));
   $('private-score').textContent = scoreLine(kind);
   $('pending-public-score').textContent = scoreLine('');
   $('answer-list').replaceChildren(...quiz.submitted.map((answer, index) => {
@@ -1125,17 +1161,18 @@ function renderGoals() {
 
 function renderAnnouncementCheck() {
   const r = game.run;
-  const open = inAnnouncementStandby(r);
+  const open = showingAnnouncementPrep(r);
   $('announcement-check').hidden = !open;
   document.body.dataset.announcement = String(open);
   if (!open) return;
-  const signals = r.announcementReady ? 2 : announcementSignal;
+  const confirmed = r.announcementReady || endingScene?.beat === 'winnerReady';
+  const signals = confirmed ? 2 : announcementSignal;
   $('announcement-check').dataset.signal = String(signals);
   for (const [team, needed] of [['yellow', 1], ['blue', 2]]) {
     $(team + '-announcement').dataset.state = signals >= needed ? 'accepted' : 'waiting';
     text(team + '-announcement-status', signals >= needed ? 'announcementSignalReady' : 'announcementSignalWaiting');
   }
-  text('announcement-line', r.announcementReady ? 'announcementBothConfirmed'
+  text('announcement-line', confirmed ? 'announcementBothConfirmed'
     : ['announcementAsk', 'announcementYellow', 'announcementBlue'][signals]);
 }
 
@@ -1145,6 +1182,7 @@ function renderEnding(live) {
   if (!r.outcome) return;
   const paused = Boolean(endingScene?.paused);
   $('ending').dataset.beat = endingScene?.beat ?? 'result';
+  $('ending').dataset.paused = String(paused);
   $('ending-resume-panel')?.toggleAttribute('hidden', !paused);
   $('ending-routes-panel')?.setAttribute('hidden', '');
   const showingBackupOptions = endingScene?.beat === 'question';
@@ -1214,33 +1252,105 @@ function renderEnding(live) {
   }
 }
 
-function renderClock(minute, live) {
+function renderClock(minute, live, classrooms) {
   const r = game.run;
   const face = $('clock').closest('.clock-face');
   const slot = $(mobileClock.matches ? 'mobile-clock-slot' : 'desktop-clock-slot');
   if (slot && face.parentElement !== slot) slot.append(face);
+  const tools = $(mobileClock.matches ? 'mobile-play-tools' : 'desktop-play-tools');
+  if (tools && $('sound').parentElement !== tools) tools.append($('sound'), $('journal-open'));
   $('clock').textContent = clock(minute);
-  if (endingScene?.paused) text('budget', 'endingPaused');
+  const remaining = LIMIT - minute;
+  const phase = { received: 'classroomHeard', solving: 'classroomSolving', first: 'classroomAnswerIn', ready: 'clockAnswersReady' }[classrooms?.phase];
+  const paused = endingScene?.paused;
+  const airing = !paused && (live?.mic === 'open' || live?.mic === 'jiuMic' || awaitingQuestion(r) || r.handoffPending);
+  face.dataset.mode = airing ? 'live' : paused || r.swapBriefPending || showingAnnouncementPrep(r) ? 'standby' : '';
+  if (paused) text('budget', 'endingPaused');
+  else if (showingAnnouncementPrep(r)) text('budget', r.announcementReady || r.outcome ? 'clockWinnerReady' : 'clockClassReady');
+  else if (gradingQuiz()) text('budget', 'clockGrading');
+  else if (phase) text('budget', phase);
   else if (live) text('budget', live.status);
   else if (r.outcome) text('budget', 'closed');
-  else if (slot?.id === 'mobile-clock-slot' && minute < CUE_TIME) {
-    text('budget', 'leakDeadline', t(CUE_TIME - minute === 1 ? 'one' : 'actionCount', CUE_TIME - minute));
-  } else {
-    const remaining = LIMIT - minute;
-    const deadline = r.queued ? 'resultDeadlineClock'
-      : canStartBackup(r) || r.assigned ? 'backupDeadlineClock' : '';
-    if (slot?.id === 'mobile-clock-slot' && deadline) {
-      text('budget', deadline, t(remaining === 1 ? 'one' : 'actionCount', remaining));
-    } else text('budget', remaining === 1 ? 'budgetOne' : 'budget', remaining);
+  else if (r.swapBriefPending) text('budget', 'questionStandby');
+  else if (awaitingQuestion(r)) text('budget', 'clockQuestionLive');
+  else if (minute < CUE_TIME) {
+    const untilBroadcast = CUE_TIME - minute;
+    text('budget', 'leakDeadline', t(untilBroadcast === 1 ? 'one' : 'actionCount', untilBroadcast));
+  } else if (canStartBackup(r) || r.assigned) {
+    text('budget', 'backupDeadlineClock', t(remaining === 1 ? 'one' : 'actionCount', remaining));
+  } else text('budget', remaining === 1 ? 'budgetOne' : 'budget', remaining);
+}
+
+function restoreMobileControls() {
+  for (const { control, anchor } of dockedControls) anchor.replaceWith(control);
+  dockedControls = [];
+}
+
+function updateDockHeight() {
+  document.documentElement.style.setProperty('--mobile-actions-height', `${Math.ceil(mobileActions.getBoundingClientRect().height)}px`);
+}
+
+function renderMobileControls(focused) {
+  if (!mobileActions) return;
+  if (!mobileClock.matches) {
+    mobileActions.hidden = true;
+    updateDockHeight();
+    return;
+  }
+  const visible = (id) => {
+    const control = $(id);
+    return control && !control.closest('[hidden]') ? control : null;
+  };
+  const r = game.run;
+  const primary = primaryAction();
+  let controls = [];
+  let layout = 'single';
+  if (gradingQuiz()) controls = [$('answer-list')];
+  else if (endingScene) {
+    controls = ['ending-resume', 'backup-confirm', 'backup-announce', 'ending-skip'].map(visible);
+  } else if (r.outcome) controls = [visible('ending-routes')];
+  else {
+    const saveExcerpt = visible('save-excerpt');
+    const compare = visible('excerpt-compare');
+    if (compare) controls = [compare];
+    else if (saveExcerpt) {
+      controls = [saveExcerpt, primary?.dataset.action === 'findExcerpt' ? null : primary];
+      layout = 'split';
+    } else if (canStartBackup(r) || lastBackupChance(r)) {
+      controls = [primary, actionButton(primary?.dataset.action === 'hold' ? 'handoff' : 'hold')];
+      layout = 'decision';
+    } else controls = [primary];
+  }
+  for (const control of controls.filter(Boolean)) {
+    const anchor = document.createComment('mobile control home');
+    control.before(anchor);
+    dockedControls.push({ control, anchor });
+    mobileActions.append(control);
+  }
+  mobileActions.hidden = !dockedControls.length;
+  mobileActions.dataset.layout = dockedControls.length > 1 ? layout : 'single';
+  updateDockHeight();
+  if (mobileActions.contains(focused)) focused.focus({ preventScroll: true });
+}
+
+function revealMobilePanel(panel) {
+  if (!mobileClock.matches || !panel?.getClientRects().length || document.querySelector('dialog[open]')) return;
+  const top = Math.max(0, $('mobile-status')?.getBoundingClientRect().bottom ?? 0);
+  const bottom = mobileActions && !mobileActions.hidden ? mobileActions.getBoundingClientRect().top : window.innerHeight;
+  const rect = panel.getBoundingClientRect();
+  if (rect.top < top || rect.bottom > bottom) {
+    panel.scrollIntoView({ block: rect.height > bottom - top ? 'start' : 'nearest', inline: 'nearest' });
   }
 }
 
 function render() {
+  const focused = document.activeElement;
+  restoreMobileControls();
   const r = game.run;
   const live = liveEndingView();
   const classrooms = classroomView();
   const minute = endingScene?.minute ?? r.elapsed;
-  renderClock(minute, live);
+  renderClock(minute, live, classrooms);
   text('loop', 'round', game.loop);
   text('mission', live?.title ?? (gradingQuiz() ? 'missionGrade' : mission()));
   $('memory').hidden = !game.previous;
@@ -1275,6 +1385,7 @@ function render() {
   renderAnnouncementCheck();
   renderChoices();
   renderEnding(live);
+  renderMobileControls(focused);
   logRows('history-list');
   if ($('review-dialog').open) logRows('review-list');
 }
@@ -1288,16 +1399,16 @@ function leakRecordingCopy() {
   return { title: 'leakClue', shortTitle: 'compareLeak', fact: 'leakFact' };
 }
 
-function cluePlayback(id, title, label) {
+function cluePlayback(id, title, label, tail = null) {
   const clue = CLUES[id];
   const listen = node('button', t(label), 'utility');
   listen.type = 'button';
   listen.setAttribute('aria-label', t(label) + ' · ' + t(title));
-  const transcript = node('p', t(clue.caption), 'clue-transcript');
+  const transcript = node('p', t(tail?.caption ?? clue.caption), 'clue-transcript');
   transcript.hidden = true;
   listen.addEventListener('click', () => {
     transcript.hidden = false;
-    journalAudio = playAudio(clue.clip, true);
+    journalAudio = playAudio(clue.clip, true, null, tail?.seconds);
   });
   return [listen, transcript];
 }
@@ -1326,7 +1437,7 @@ function renderJournal() {
     sample.id = id + '-sample';
     const heading = node('strong', t(title));
     heading.id = id + '-sample-title';
-    const [listen, transcript] = cluePlayback(id, title, 'recordingListen');
+    const [listen, transcript] = cluePlayback(id, title, 'recordingTailListen', RECORDING_TAILS[id]);
     listen.id = id + '-listen';
     transcript.id = id + '-sample-caption';
     const controls = node('div', '', 'recording-controls');
@@ -1351,13 +1462,17 @@ function renderJournal() {
   renderComparison();
 }
 function renderComparison() {
+  const proven = known('proof');
   for (const button of $('compare-options').querySelectorAll('[data-recording]')) {
     const included = selected.has(button.dataset.recording);
     button.setAttribute('aria-pressed', String(included));
     button.textContent = t(included ? 'recordingSelected' : 'recordingSelect');
+    button.hidden = proven;
   }
   const r = game.run;
-  const proven = known('proof');
+  $('compare-prompt')?.toggleAttribute('hidden', proven);
+  $('proof-path')?.toggleAttribute('hidden', !proven);
+  $('journal-swap')?.toggleAttribute('hidden', !proven || !actionButton('swap'));
   $('compare').disabled = selected.size !== 2 || proven;
   if ($('compare-selection')) {
     $('journal-compare-actions').hidden = proven || RECORDINGS.filter(known).length < 2;
@@ -1435,15 +1550,21 @@ $('connect').addEventListener('click', () => {
   if (!game.run.outcome) record('logProof');
   comparisonFeedback = '';
   save();
-  renderJournal();
   render();
+  renderJournal();
   $('compare-result').scrollIntoView({ block: 'center' });
   $('compare-feedback').focus({ preventScroll: true });
 });
 $('journal-open').addEventListener('click', openJournal);
 $('journal-close').addEventListener('click', () => $('journal').close());
+$('journal-swap')?.addEventListener('click', () => {
+  const swap = actionButton('swap');
+  if (!swap) return;
+  journalExitFocus = swap;
+  $('journal').close();
+});
 $('journal-continue')?.addEventListener('click', () => {
-  journalExitFocus = $('actions').querySelector('[data-action="mute"], [data-action="advance"]');
+  journalExitFocus = actionButton('mute') ?? actionButton('advance');
   $('journal').close();
 });
 $('journal-rewind')?.addEventListener('click', () => rewind('logMicCheckRewind'));
@@ -1451,10 +1572,10 @@ $('journal').addEventListener('close', () => {
   if (audio === journalAudio) stopAudio();
   journalAudio = null;
   if (!endingScene) {
-    const swap = !journalHadProof && known('proof') ? $('actions').querySelector('[data-action="swap"]') : null;
+    const swap = !journalHadProof && known('proof') ? actionButton('swap') : null;
     const opener = journalOpener?.isConnected && !journalOpener.hidden ? journalOpener : $('journal-open');
     const target = journalExitFocus ?? swap ?? opener;
-    target.focus({ preventScroll: target === $('mission') || target === opener });
+    target.focus({ preventScroll: target === $('mission') || target === opener || Boolean(mobileActions?.contains(target)) });
   }
   journalExitFocus = null;
   journalOpener = null;
@@ -1462,7 +1583,8 @@ $('journal').addEventListener('close', () => {
 function playMonitor() {
   const [, caption, clip] = monitorInfo();
   monitorSelection = caption;
-  renderScene();
+  render();
+  revealMobilePanel($('monitor-caption'));
   if (clip === 'question' && awaitingQuestion(game.run)) playQuestion(true);
   else if (clip === 'leak') playIncident(true);
   else playAudio(clip, true);
@@ -1633,6 +1755,7 @@ function renderLanguage() {
   $('language').lang = game.language === 'ko' ? 'en' : 'ko';
   $('clock').setAttribute('aria-label', game.language === 'ko' ? '방송 시각' : 'Broadcast time');
   $('choices').setAttribute('aria-label', t('actions'));
+  mobileActions?.setAttribute('aria-label', t('actions'));
 }
 $('language').addEventListener('click', () => {
   game.language = game.language === 'ko' ? 'en' : 'ko';
@@ -1646,7 +1769,8 @@ $('language').addEventListener('click', () => {
 });
 
 renderLanguage();
-mobileClock.addEventListener('change', () => renderClock(endingScene?.minute ?? game.run.elapsed, liveEndingView()));
+mobileClock.addEventListener('change', render);
+if (mobileActions && typeof ResizeObserver === 'function') new ResizeObserver(updateDockHeight).observe(mobileActions);
 if (game.run.endingCheckpoint && $('ending-resume')) {
   endingScene = { kind: game.run.outcome, ...game.run.endingCheckpoint, timers: [], paused: true };
   render();

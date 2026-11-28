@@ -27,9 +27,11 @@ button:disabled { cursor: default; opacity: .48; }
 .topbar { border-bottom: 1px solid #344651; background: #111b24ed; }
 .topbar-inner { min-height: 68px; display: flex; justify-content: space-between; align-items: center; column-gap: 12px; }
 .brand, .tools { display: flex; align-items: center; gap: 9px; }
+.play-tools { display: flex; align-items: center; gap: inherit; }
+.play-tools:empty { display: none; }
 .brand { min-width: 0; }
 .brand strong, .brand > div > span { display: block; }
-.brand strong { font-size: 1.04rem; letter-spacing: .04em; }
+.brand strong { font-size: 1.04rem; letter-spacing: .04em; white-space: nowrap; }
 .brand > div > span { color: var(--muted); font-size: .73rem; margin-top: 2px; line-height: 1.2; }
 .brand-icon { display: flex; flex: 0 0 35px; height: 35px; align-items: center; justify-content: center; gap: 2px; border: 1px solid #a85b51; border-radius: 9px; background: #4e2e31; color: #ffd1bc; }
 .brand-icon i { width: 2px; border-radius: 2px; height: 8px; background: currentColor; }
@@ -52,9 +54,11 @@ main { padding-block: 20px 36px; }
 #memory { color: var(--gold); }
 #mission { font-size: clamp(1.05rem, 2.4vw, 1.4rem); line-height: 1.28; letter-spacing: -.028em; }
 .clock-face { display: grid; justify-items: end; gap: 3px; color: var(--muted); font-size: .78rem; white-space: nowrap; }
-.mobile-clock-slot, #desktop-clock-slot:empty { display: none; }
+.mobile-status, .mobile-clock-slot, .mobile-action-dock, #desktop-clock-slot:empty { display: none; }
 #clock { font: 800 clamp(1.65rem, 3.6vw, 2.25rem)/1 var(--mono); letter-spacing: -.04em; color: var(--gold); }
 body[data-urgent="true"] #clock { color: var(--red); }
+.clock-face[data-mode="standby"] #budget { color: var(--mint); }
+.clock-face[data-mode="live"] #budget { color: var(--red); }
 .track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .track i { height: 3px; border-radius: 2px; background: #344652; }
 .track .remaining { background: #c8905a; }
@@ -132,8 +136,17 @@ body[data-incident="true"] .cue { color: var(--red); }
 #blue-announcement span { color: #a6d8f5; }
 #yellow-announcement span { color: var(--gold); }
 #announcement-line { margin-top: 6px; color: var(--mint); font-size: .87rem; }
+#announcement-check { order: -1; }
+body[data-announcement="true"] .answer-cards { order: 2; }
 .score-slip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin: 8px 0 0; padding: 6px 8px; border-inline-start: 2px solid var(--gold); background: var(--deep); font-size: .82rem; }
 .score-slip dd { margin: 0; font-weight: 700; }
+#announcement-scores .score-slip {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column;
+  gap: 2px 10px; border: 1px solid var(--line); border-radius: 6px;
+}
+#announcement-scores dt { color: var(--muted); font-size: .79rem; }
+#announcement-scores dd { align-self: start; }
+#announcement-scores :is(dt:nth-of-type(2), dd:nth-of-type(2)) { border-inline-start: 1px solid var(--line); padding-inline-start: 8px; }
 #private-score { color: var(--gold); }
 #pending-public-score { color: var(--muted); }
 #grade-question { color: var(--paper); font-size: .9rem; }
@@ -173,6 +186,7 @@ body[data-backup-deadline="true"] [data-action="hold"] { grid-column: 1 / -1; }
 .history li, .review-list li { display: flex; gap: 9px; padding: 7px 0; align-items: baseline; border-bottom: 1px solid #344952; }
 .history time, .review-list time { color: var(--gold); font: .83rem var(--mono); white-space: nowrap; }
 .ending { border: 1px solid #62706b; border-radius: 10px; padding: 16px; background: #22312f; }
+.ending:is([data-beat="result"], [data-paused="true"]) { order: -1; }
 .ending-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--mint); font-size: .83rem; }
 .ending:is([data-beat="announce"], [data-beat="notice"]) { border-color: #b7806b; background: #322728; }
 .hold-receipts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
@@ -185,6 +199,8 @@ button[data-action="askEnvelope"] { grid-column: 1 / -1; }
 .winner-reactions li[data-team="yellow"] strong { color: var(--gold); }
 .winner-reactions p { margin-top: 3px; line-height: 1.4; }
 .ending h2 { margin: 4px 0 8px; font-size: clamp(1.45rem, 3vw, 2.3rem); letter-spacing: -.04em; }
+.ending-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; }
+.ending-heading:has(#ending-epilogue:not([hidden])) { margin-bottom: 8px; }
 .ending #ending-caption { font-weight: 700; color: var(--gold); min-height: 1.65em; margin-bottom: 6px; white-space: pre-line; }
 .backup-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
 .backup-options li { padding: 5px 8px; border: 1px solid #566c69; border-radius: 6px; background: var(--deep); }
@@ -197,6 +213,7 @@ button[data-action="askEnvelope"] { grid-column: 1 / -1; }
 .ending #ending-story { color: var(--paper); }
 .ending-next { margin-top: 8px; color: var(--muted); font-size: .88rem; white-space: pre-line; }
 .end-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+#ending-actions:not(:has(button:not([hidden]))) { display: none; }
 .ending-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block: 4px 10px; }
 .ending-resume p { color: var(--muted); font-size: .88rem; }
 dialog { width: min(660px, calc(100% - 20px)); max-height: calc(100dvh - 20px); padding: 0; border: 1px solid #677b83; border-radius: 12px; background: #1b2831; color: var(--paper); box-shadow: 0 16px 60px #05090be6; }
@@ -246,6 +263,8 @@ dialog::backdrop { background: #080e17bb; }
 .compare-decision, .recording-controls { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 #compare-feedback { color: var(--mint); font-size: .9rem; }
 .compare-evidence { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 5px 0 0; padding: 0; list-style: none; color: var(--gold); font-size: .82rem; }
+.proof-path { margin-top: 8px; padding: 6px 8px; border-inline-start: 2px solid var(--mint); color: var(--mint); background: var(--panel); font-size: .85rem; }
+#journal-swap { margin-top: 8px; }
 .source-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .source-choice p { flex: 0 0 100%; font-size: .87rem; }
 .source-choice [aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
@@ -257,18 +276,25 @@ dialog::backdrop { background: #080e17bb; }
 .recording-sample .clue-transcript { margin-top: 6px; font-size: .84rem; white-space: pre-line; }
 #recording-missing { margin-bottom: 6px; color: var(--gold); }
 @media (max-width: 700px) {
-  html { scroll-padding-top: 46px; }
+  html { scroll-padding-top: calc(52px + env(safe-area-inset-top)); scroll-padding-bottom: calc(var(--mobile-actions-height, 0px) + 8px); }
+  body { padding-block-end: var(--mobile-actions-height, 0px); }
   .shell { width: min(520px, calc(100% - 22px)); }
   .topbar-inner { min-height: 57px; }
   main { padding-block: 8px 25px; }
   .hud { padding: 9px 10px 7px; margin-bottom: 8px; gap: 6px 8px; }
-  .mobile-clock-slot:not(:empty) { display: block; position: sticky; top: 0; z-index: 2; margin-bottom: 5px; }
-  .mobile-clock-slot .clock-face {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px;
-    padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px;
-    background: var(--deep); white-space: normal; text-align: end;
+  .mobile-status:has(.clock-face), #game > .mobile-clock-slot:not(:empty) {
+    position: sticky; top: env(safe-area-inset-top); z-index: 2; margin-bottom: 5px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--deep);
   }
+  .mobile-status:has(.clock-face) { display: flex; align-items: center; gap: 5px; padding: 3px 4px 3px 8px; }
+  .mobile-clock-slot:not(:empty) { display: block; flex: 1; min-width: 0; }
+  .mobile-clock-slot .clock-face {
+    display: flex; align-items: center; gap: 6px; min-height: 34px;
+    white-space: normal; line-height: 1.25;
+  }
+  #game > .mobile-clock-slot .clock-face { justify-content: space-between; padding-inline: 8px; }
   .mobile-clock-slot #clock { font-size: 1.38rem; }
+  #mobile-play-tools .utility { font-size: .75rem; white-space: nowrap; padding: 5px; }
   #game:has(.mobile-clock-slot:not(:empty)) .hud { grid-template-columns: minmax(0, 1fr); }
   .loop-goals { margin-bottom: 8px; padding: 8px; }
   .play-grid { grid-template-columns: 1fr; grid-template-areas: "scene" "console" "choices" "history"; gap: 8px; }
@@ -289,13 +315,32 @@ dialog::backdrop { background: #080e17bb; }
   body[data-urgent="true"] .scene { min-height: 92px; }
   body[data-urgent="true"] #game-title { font-size: 1.15rem; }
   body:is([data-ended="true"], [data-answering="true"], [data-classrooms="true"], [data-backup-deadline="true"], [data-swap-brief="true"]) .play-grid { grid-template-areas: "scene" "choices" "console" "history"; }
+  body[data-announcement="true"] .play-grid { grid-template-areas: "choices" "scene" "console" "history"; }
   body[data-announcement="true"] #announcement-check { order: -2; }
   body[data-announcement="true"] #choices { order: -1; }
   .action-heading { min-height: 25px; padding: 0 0 3px; }
   .action-heading .small { min-height: 44px; }
+  .mobile-action-dock {
+    display: grid; gap: 5px; position: fixed; z-index: 4; inset: auto 0 0;
+    width: min(520px, calc(100% - 22px)); margin-inline: auto;
+    padding: 5px 6px max(6px, env(safe-area-inset-bottom));
+    background: var(--deep); border: 1px solid #536873; border-bottom: 0; border-radius: 10px 10px 0 0;
+    box-shadow: 0 -5px 22px #0810178a;
+  }
+  .mobile-action-dock[data-layout="split"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mobile-action-dock :is(.action, .excerpt) { grid-column: auto; margin: 0; }
+  .mobile-action-dock .action-top strong { font-size: .92rem; }
+  .mobile-action-dock[data-layout="split"] .action-top { column-gap: 4px; }
+  .mobile-action-dock[data-layout="split"] .action-top strong { font-size: .87rem; }
+  .mobile-action-dock[data-layout="decision"] .action { min-height: 46px; }
+  .mobile-action-dock .answer-card { padding: 0; border: 0; }
+  .mobile-action-dock #ending-routes { display: grid; margin: 0; }
+  .mobile-action-dock #ending-routes:has(button:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :lang(ko) :is(#budget, .announcement-check .classroom-list strong, #announcement-scores, .proof-path, .mobile-action-dock strong) { word-break: keep-all; }
 }
 @media (max-width: 360px) {
   .shell { width: calc(100% - 14px); }
+  .mobile-action-dock { width: calc(100% - 14px); }
   .topbar-inner, .tools { gap: 4px; }
   .brand { gap: 4px; }
   .brand-icon { flex-basis: 23px; height: 28px; border-radius: 5px; }
@@ -304,6 +349,8 @@ dialog::backdrop { background: #080e17bb; }
   .tools .utility { padding-inline: 5px; font-size: .73rem; }
   .scene { min-height: 109px; }
   .clock-face, .channel strong { font-size: .75rem; }
+  .mobile-clock-slot .clock-face { gap: 4px; }
+  .mobile-clock-slot #clock { font-size: 1.25rem; }
   .channel span, .cue, .listen small { font-size: .72rem; }
   .listen { font-size: .79rem; }
   .action-heading .small { font-size: .75rem; padding-inline: 5px; }

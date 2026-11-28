@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=18.1">
-  <script defer src="./school-copy.js?v=18.1"></script>
-  <script defer src="./school.js?v=18.1"></script>
+  <link rel="stylesheet" href="./school.css?v=19">
+  <script defer src="./school-copy.js?v=19"></script>
+  <script defer src="./school.js?v=19"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -33,8 +33,10 @@
       <div class="tools">
         <button class="utility" type="button" data-ys-install>📲 <span class="ys-wide">앱 </span>설치</button>
         <button class="utility" type="button" data-qr aria-label="QR 코드로 접속">📱 QR</button>
-        <button class="utility" id="sound" type="button" aria-pressed="false"></button>
-        <button class="utility journal-button" id="journal-open" type="button" aria-haspopup="dialog"><span data-t="journal">수첩</span><span id="journal-count" class="count"></span></button>
+        <div class="play-tools" id="desktop-play-tools">
+          <button class="utility" id="sound" type="button" aria-pressed="false"></button>
+          <button class="utility journal-button" id="journal-open" type="button" aria-haspopup="dialog"><span data-t="journal">수첩</span><span id="journal-count" class="count"></span></button>
+        </div>
         <details class="menu" id="menu">
           <summary class="utility" data-t="menu">메뉴</summary>
           <div class="menu-items">
@@ -48,7 +50,10 @@
   </header>
 
   <main class="shell" id="game">
-    <div class="mobile-clock-slot" id="mobile-clock-slot"></div>
+    <div class="mobile-status" id="mobile-status">
+      <div class="mobile-clock-slot" id="mobile-clock-slot"></div>
+      <div class="play-tools" id="mobile-play-tools"></div>
+    </div>
     <section class="hud" aria-labelledby="mission">
       <div class="mission">
         <div class="hud-meta"><span id="loop"></span><span id="memory" hidden></span></div>
@@ -154,10 +159,12 @@
           <p id="grade-prompt" hidden></p>
           <ul id="answer-list"></ul>
           <p id="grade-feedback" role="status" hidden></p>
-          <dl id="score-slip" class="score-slip" hidden>
-            <dt data-t="privateScoreLabel">진행자만 보는 채점 점수</dt><dd id="private-score"></dd>
-            <dt data-t="publicPending">교실 점수판 · 발표 대기</dt><dd id="pending-public-score"></dd>
-          </dl>
+          <div id="answer-scores">
+            <dl id="score-slip" class="score-slip" hidden>
+              <dt id="private-score-label" data-t="privateScoreLabel">진행자만 보는 채점 점수</dt><dd id="private-score"></dd>
+              <dt id="pending-public-label" data-t="publicPending">교실 점수판 · 발표 대기</dt><dd id="pending-public-score"></dd>
+            </dl>
+          </div>
         </section>
 
         <section class="classrooms announcement-check" id="announcement-check" aria-labelledby="announcement-title" hidden>
@@ -166,6 +173,7 @@
             <li id="blue-announcement"><span data-t="classroomBlue">파랑 교실</span><strong id="blue-announcement-status"></strong></li>
             <li id="yellow-announcement"><span data-t="classroomYellow">노랑 교실</span><strong id="yellow-announcement-status"></strong></li>
           </ul>
+          <div id="announcement-scores"></div>
           <p id="announcement-line" role="status"></p>
         </section>
 
@@ -181,7 +189,10 @@
             <span class="air-label" id="ending-on-air" hidden><i aria-hidden="true"></i>ON AIR</span>
             <span class="air-label" id="ending-standby" data-mode="standby" hidden><i aria-hidden="true"></i><span data-t="announcementStandby">발표 대기</span></span>
           </div>
-          <h2 id="ending-title" tabindex="-1"></h2>
+          <div class="ending-heading" id="ending-heading">
+            <h2 id="ending-title" tabindex="-1"></h2>
+            <button class="primary" id="ending-epilogue" type="button" aria-haspopup="dialog" hidden>12:41 후일담 보기</button>
+          </div>
           <div class="ending-resume" id="ending-resume-panel" hidden>
             <p data-t="endingResumePrompt">저장한 장면의 처음부터 이어볼 수 있어요.</p>
             <button class="primary" id="ending-resume" type="button" data-t="endingResume">이어서 보기</button>
@@ -209,7 +220,6 @@
           </div>
           <div class="end-actions" id="ending-actions">
             <button class="primary" id="backup-announce" type="button" data-t="announce" hidden>결승 결과 발표하기</button>
-            <button class="primary" id="ending-epilogue" type="button" aria-haspopup="dialog" hidden>12:41 후일담 보기</button>
             <button class="primary" id="rewind" type="button" data-t="rewind">12:32로 되감기</button>
             <button class="utility" id="end-replay" type="button" data-t="replayEnding">결말 음성 듣기</button>
             <button class="utility" id="ending-skip" type="button" data-t="endingSkip" hidden>결과 바로 보기</button>
@@ -223,6 +233,7 @@
         <ol id="history-list"></ol>
       </details>
     </div>
+    <div class="mobile-action-dock" id="mobile-actions" role="group" aria-label="행동" hidden></div>
     <noscript><p>게임을 플레이하려면 브라우저의 JavaScript를 켜 주세요.</p></noscript>
     <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>
   </main>
@@ -276,6 +287,8 @@
             <li id="proof-taps-evidence" data-t="proofTapsEvidence" hidden></li>
             <li id="proof-files-evidence" data-t="proofFilesEvidence" hidden></li>
           </ul>
+          <p class="proof-path" id="proof-path" data-t="proofPath" hidden>08:41 연습 원본 → 12:36 재생 예약 → 전교 스피커</p>
+          <button type="button" class="primary" id="journal-swap" data-t="journalSwap" aria-describedby="proof-path" hidden>예약 교체하러 가기</button>
           <div class="source-choice" id="source-choice" role="group" aria-labelledby="source-prompt" hidden>
             <p id="source-prompt">이대로라면 12:36에 어느 쪽에서 정답이 나갈까요?</p>
             <button class="utility" type="button" data-source="mic" data-t="mic" aria-pressed="false">마이크</button>
@@ -283,7 +296,7 @@
             <button type="button" class="primary" id="connect" data-t="connect">12:36 재생표와 연결</button>
           </div>
         </div>
-        <p data-t="comparePrompt">마지막 소리가 같은 녹음 두 개를 고르세요.</p>
+        <p id="compare-prompt" data-t="comparePrompt">마지막 소리가 같은 녹음 두 개를 고르세요.</p>
         <div id="recording-pair" class="recording-pair" hidden>
           <div class="recording-sample" id="practice-sample" hidden>
             <button class="utility" id="practice-listen" type="button" data-t="practiceSample">08:41 방송실 연습 원본 듣기</button>
@@ -312,6 +325,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v18-1.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v19.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>
