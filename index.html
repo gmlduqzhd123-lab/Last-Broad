@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=19">
-  <script defer src="./school-copy.js?v=19"></script>
-  <script defer src="./school.js?v=19"></script>
+  <link rel="stylesheet" href="./school.css?v=20">
+  <script defer src="./school-copy.js?v=20"></script>
+  <script defer src="./school.js?v=20"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -180,7 +180,7 @@
         <section class="choices" id="choices" aria-label="행동">
           <div class="action-heading"><h2 id="choices-heading">지금 할 일</h2><button class="utility small" id="review" type="button" data-t="review" hidden>회차 기록</button></div>
           <p id="backup-deadline-note" data-t="finalBackupNote" hidden>남은 행동 1회. 지금 방송해야 두 교실이 새 문제를 풀 수 있어요.</p>
-          <div class="actions" id="actions"></div>
+          <div id="actions-home"><div class="actions" id="actions"></div></div>
         </section>
 
         <section class="ending" id="ending" hidden aria-labelledby="ending-title">
@@ -233,7 +233,10 @@
         <ol id="history-list"></ol>
       </details>
     </div>
-    <div class="mobile-action-dock" id="mobile-actions" role="group" aria-label="행동" hidden></div>
+    <div class="mobile-action-dock" id="mobile-actions" role="group" aria-label="행동" hidden>
+      <div class="mobile-primary-actions" id="mobile-primary-actions"></div>
+      <button class="utility" id="other-actions-open" type="button" data-t="otherActions" aria-haspopup="dialog" aria-controls="other-actions-dialog" hidden>다른 행동</button>
+    </div>
     <noscript><p>게임을 플레이하려면 브라우저의 JavaScript를 켜 주세요.</p></noscript>
     <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>
   </main>
@@ -277,6 +280,7 @@
         <h3 id="compare-title" data-t="compareTitle" tabindex="-1">녹음 두 개를 대조하기</h3>
         <div class="compare-result" id="compare-result" hidden>
           <p id="compare-feedback" role="status" tabindex="-1"></p>
+          <p id="compare-pair" class="compare-pair" hidden></p>
           <div class="compare-decision" id="compare-decision" hidden>
             <button class="utility" id="journal-continue" type="button" data-t="journalContinue">이번 회차 계속</button>
             <button class="primary" id="journal-rewind" type="button" data-t="rewind">12:32로 되감기</button>
@@ -320,11 +324,16 @@
     </div>
   </dialog>
 
+  <dialog id="other-actions-dialog" class="other-actions-dialog" aria-labelledby="other-actions-title">
+    <div class="dialog-heading"><h2 id="other-actions-title" data-t="otherActions">다른 행동</h2><button class="utility" id="other-actions-close" type="button" data-t="close">닫기</button></div>
+    <div class="dialog-body" id="other-actions-list"></div>
+  </dialog>
+
   <dialog id="review-dialog" aria-labelledby="review-title">
     <div class="dialog-heading"><div><h2 id="review-title" data-t="review">회차 기록</h2><p id="review-note"></p></div><button class="utility" id="review-close" type="button" data-t="close">닫기</button></div>
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v19.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v20.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>

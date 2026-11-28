@@ -33,6 +33,7 @@ const CLUES = {
   proof: { title: 'proofClue', fact: 'proofFact' },
 };
 const RECORDINGS = ['leak', 'practice', 'finalQuestion', 'door'];
+const MATCHING_RECORDINGS = ['leak', 'practice'];
 const RECORDING_TAILS = {
   leak: { seconds: 1.3, caption: 'pencilTailClip' },
   practice: { seconds: 1.3, caption: 'pencilTailClip' },
@@ -159,6 +160,7 @@ const game = load();
 const langParam = new URLSearchParams(location.search).get('lang');
 if (langParam === 'en' || langParam === 'ko') game.language = langParam;
 let audio;
+let manualRecording;
 let intro;
 let endingScene;
 let classroomScene;
@@ -173,9 +175,10 @@ let journalOpener;
 let journalHadProof;
 let gradeFeedback = '';
 let monitorSelection;
-const selected = new Set();
+const selected = new Set(game.compared ? MATCHING_RECORDINGS.filter((id) => game.known.includes(id)) : []);
 const mobileClock = window.matchMedia('(max-width: 700px)');
 const mobileActions = $('mobile-actions');
+const otherActions = $('other-actions-dialog');
 let dockedControls = [];
 let comparisonFeedback = '';
 let selectedSource = '';
@@ -194,12 +197,37 @@ function node(tag, value = '', className = '') {
 }
 function text(id, key, ...args) { $(id).textContent = t(key, ...args); }
 
-function stopAudio() {
-  if (!audio) return;
-  audio.pause();
-  audio = null;
+function setRecordingStatus(state) {
+  const { button, label, name, icon } = manualRecording;
+  button.dataset.recordingState = state === 'recordingStop' ? 'playing' : 'loading';
+  label.textContent = t(state);
+  if (icon) icon.textContent = '■';
+  if (name !== null) button.setAttribute('aria-label', t(state) + ' · ' + name);
 }
-function playAudio(id, explicit = false, after = null, tailSeconds = 0) {
+
+function clearRecordingStatus() {
+  if (!manualRecording) return;
+  const { button, label, originalText, name, icon } = manualRecording;
+  delete button.dataset.recordingState;
+  label.textContent = originalText;
+  if (icon) icon.textContent = '▶';
+  if (name !== null) button.setAttribute('aria-label', name);
+  manualRecording = null;
+}
+
+function stopAudio() {
+  audio?.pause();
+  audio = null;
+  clearRecordingStatus();
+}
+
+function stopRecording(button) {
+  if (manualRecording?.button !== button) return false;
+  stopAudio();
+  return true;
+}
+
+function playAudio(id, explicit = false, after = null, { tailSeconds = 0, button = null } = {}) {
   stopAudio();
   if ((!game.sound && !explicit) || !AUDIO[id]) return;
   const player = new Audio('audio/school-' + AUDIO[id] + '.mp3');
@@ -209,15 +237,39 @@ function playAudio(id, explicit = false, after = null, tailSeconds = 0) {
       if (audio === player && Number.isFinite(player.duration)) player.currentTime = Math.max(0, player.duration - tailSeconds);
     }, { once: true });
   }
-  if (after) player.addEventListener('ended', () => { if (audio === player) after(); }, { once: true });
-  player.play().catch(() => { /* Captions provide the same clues when sound is unavailable. */ });
+  if (button) {
+    const label = button.id === 'monitor' ? $('monitor-label') : button;
+    manualRecording = {
+      button, label, originalText: label.textContent,
+      name: button.getAttribute('aria-label'), icon: button.querySelector('.play-symbol'),
+    };
+    setRecordingStatus('recordingLoading');
+    player.addEventListener('playing', () => {
+      if (audio === player) setRecordingStatus('recordingStop');
+    }, { once: true });
+    player.addEventListener('pause', () => {
+      if (audio === player && !player.ended) stopAudio();
+    }, { once: true });
+    player.addEventListener('error', () => {
+      if (audio === player) stopAudio();
+    }, { once: true });
+  }
+  if (after || button) player.addEventListener('ended', () => {
+    if (audio !== player) return;
+    if (button) clearRecordingStatus();
+    after?.();
+  }, { once: true });
+  player.play().catch(() => {
+    if (button && audio === player) stopAudio();
+  });
   return player;
 }
 function toggleSound() {
   game.sound = !game.sound;
-  if (!game.sound) stopAudio();
   save();
   renderSound();
+  if (manualRecording) return;
+  if (!game.sound) stopAudio();
   if (game.run.handoffPending) playHandoffNotice(game.run);
   else if (game.sound && !intro && !$('epilogue').open) {
     if (game.run.swapBriefPending) playSwapBrief();
@@ -248,9 +300,9 @@ function confirmQuestionDelivery(run = game.run) {
   startClassrooms('clean');
 }
 
-function playQuestion(explicit = false) {
+function playQuestion(explicit = false, button = null) {
   const run = game.run;
-  playAudio('question', explicit, () => confirmQuestionDelivery(run));
+  playAudio('question', explicit, () => confirmQuestionDelivery(run), { button });
 }
 
 function startQueuedQuestion(run = game.run) {
@@ -301,13 +353,14 @@ function startAnnouncementSignals(run) {
   }, 780);
 }
 
-function playIncident(explicit = false, afterAnswer = null) {
+function playIncident(explicit = false, afterAnswer = null, button = null) {
+  const options = { button };
   incidentAudio = playAudio('leak', explicit, () => {
     afterAnswer?.();
     incidentAudio = playAudio('student', explicit, () => {
-      incidentAudio = playAudio('deadline', explicit);
-    });
-  });
+      incidentAudio = playAudio('deadline', explicit, null, options);
+    }, options);
+  }, options);
   return incidentAudio;
 }
 
@@ -338,16 +391,17 @@ function endingFor(run) {
   };
 }
 
-function replayEnding(run, explicit = false) {
+function replayEnding(run, button) {
   const ending = endingFor(run);
   if (!ending) return;
-  const close = () => playAudio(RESULT_SCENES[run.outcome].clip, explicit);
-  const playWinner = () => playAudio(WINNER_AUDIO[run.outcome], explicit,
-    () => playAudio(WINNER_REACTIONS[run.outcome].clip, explicit, close));
+  const play = (id, after = null) => playAudio(id, true, after, { button });
+  const close = () => play(RESULT_SCENES[run.outcome].clip);
+  const playWinner = () => play(WINNER_AUDIO[run.outcome],
+    () => play(WINNER_REACTIONS[run.outcome].clip, close));
   if (run.outcome === 'clean') { playWinner(); return; }
-  playAudio(ending.clip, explicit, () => {
-    if (run.outcome === 'held') playAudio('holdStudent', explicit, close);
-    else playAudio('backup', explicit, playWinner);
+  play(ending.clip, () => {
+    if (run.outcome === 'held') play('holdStudent', close);
+    else play('backup', playWinner);
   });
 }
 
@@ -511,6 +565,7 @@ function playHoldNotice(scene) {
   const r = game.run;
   const duration = game.sound ? (r.briefed ? 10000 : 8500) : 5300;
   render();
+  revealMobilePanel($('ending'));
   $('ending-title').focus({ preventScroll: true });
   playEndingBeat(scene, endingFor(r).clip, duration, () => showHoldReceipts(scene));
 }
@@ -521,6 +576,7 @@ function showHoldReceipts(scene) {
   checkpointEnding(scene);
   save();
   render();
+  revealMobilePanel($('ending'));
   playEndingBeat(scene, 'holdStudent', 3800, () => showHoldAnswer(scene));
 }
 
@@ -530,6 +586,7 @@ function showHoldAnswer(scene) {
   checkpointEnding(scene);
   save();
   render();
+  revealMobilePanel($('ending'));
   playEndingBeat(scene, 'holdAnswer', game.sound ? 10800 : 4300, () => finishEndingScene(false));
 }
 
@@ -546,6 +603,7 @@ function showWinnerReactions(scene) {
     save();
   }
   render();
+  revealMobilePanel($('ending'));
   $('ending-title').focus({ preventScroll: true });
   playEndingBeat(scene, reaction.clip, reaction.duration, finishEndingScene);
 }
@@ -556,6 +614,7 @@ function beginWinnerAnnouncement(scene) {
   if (scene.kind === 'backup') recordBackupBeat('logBackupAnnounced', scene.minute);
   save();
   render();
+  revealMobilePanel($('ending'));
   $('ending-title').focus({ preventScroll: true });
   playEndingBeat(scene, WINNER_AUDIO[scene.kind], 2900, () => showWinnerReactions(scene));
 }
@@ -866,7 +925,13 @@ function renderChoices() {
     title.append(node('strong', t(label)), node('small', t(free ? 'noCost' : cost === 1 ? 'one' : 'actionCount', cost)));
     const warning = ['handoffClueCost', 'finalClueCost', 'muteDeadlineDetail'].includes(detail);
     button.append(title, node('span', t(detail), warning ? 'action-detail action-warning' : 'action-detail'));
-    button.addEventListener('click', run);
+    if (!free && id !== 'swap' && r.elapsed + cost === CUE_TIME) {
+      button.append(node('span', t('actionStartsBroadcast'), 'action-deadline'));
+    }
+    button.addEventListener('click', () => {
+      if (otherActions?.open) otherActions.close('chosen');
+      run();
+    });
     return button;
   }));
   if (openingTurn() && openingAction) {
@@ -1114,7 +1179,7 @@ function renderScene(live = liveEndingView()) {
   $('opening-record').hidden = !openingRecord;
   const monitorSlot = openingRecord ? $('opening-monitor') ?? $('opening-record') : $('console-monitor');
   if ($('monitor-controls').parentElement !== monitorSlot) monitorSlot.append($('monitor-controls'));
-  text('monitor-label', openingRecord ? 'openingRecordListen' : monitorInfo()[0]);
+  if (manualRecording?.button !== $('monitor')) text('monitor-label', openingRecord ? 'openingRecordListen' : monitorInfo()[0]);
   if (openingRecord) $('monitor').setAttribute('aria-describedby', 'opening-record-copy');
   else $('monitor').removeAttribute('aria-describedby');
   $('monitor').disabled = Boolean(live || r.swapBriefPending || r.handoffPending);
@@ -1292,7 +1357,13 @@ function updateDockHeight() {
 
 function renderMobileControls(focused) {
   if (!mobileActions) return;
+  const actions = $('actions');
+  const otherButton = $('other-actions-open');
+  const actionsSlot = $(mobileClock.matches && otherActions?.open ? 'other-actions-list' : 'actions-home');
+  if (actionsSlot && actions.parentElement !== actionsSlot) actionsSlot.append(actions);
   if (!mobileClock.matches) {
+    if (otherActions?.open) otherActions.close('resize');
+    if (otherButton) otherButton.hidden = true;
     mobileActions.hidden = true;
     updateDockHeight();
     return;
@@ -1321,13 +1392,17 @@ function renderMobileControls(focused) {
       layout = 'decision';
     } else controls = [primary];
   }
+  const primaryActions = $('mobile-primary-actions') ?? mobileActions;
   for (const control of controls.filter(Boolean)) {
     const anchor = document.createComment('mobile control home');
     control.before(anchor);
     dockedControls.push({ control, anchor });
-    mobileActions.append(control);
+    primaryActions.append(control);
   }
-  mobileActions.hidden = !dockedControls.length;
+  const hasOtherActions = Boolean(otherActions && actions.childElementCount);
+  if (otherButton) otherButton.hidden = !hasOtherActions;
+  if (!hasOtherActions && otherActions?.open) otherActions.close('stage');
+  mobileActions.hidden = !dockedControls.length && !hasOtherActions;
   mobileActions.dataset.layout = dockedControls.length > 1 ? layout : 'single';
   updateDockHeight();
   if (mobileActions.contains(focused)) focused.focus({ preventScroll: true });
@@ -1371,6 +1446,7 @@ function render() {
   document.body.dataset.answering = String(r.queued && r.answersClosed && !r.outcome);
   document.body.dataset.classrooms = String(Boolean(classrooms));
   document.body.dataset.ended = String(Boolean(r.outcome));
+  document.body.dataset.endingFocus = String(Boolean(endingScene && ENDING_BEATS[endingScene.kind].includes(endingScene.beat)));
   $('history').hidden = Boolean(live) || !r.log.length;
   $('journal-open').disabled = Boolean(live || r.handoffPending);
   $('replay-intro').disabled = Boolean(live || r.handoffPending);
@@ -1407,8 +1483,9 @@ function cluePlayback(id, title, label, tail = null) {
   const transcript = node('p', t(tail?.caption ?? clue.caption), 'clue-transcript');
   transcript.hidden = true;
   listen.addEventListener('click', () => {
+    if (stopRecording(listen)) return;
     transcript.hidden = false;
-    journalAudio = playAudio(clue.clip, true, null, tail?.seconds);
+    journalAudio = playAudio(clue.clip, true, null, { tailSeconds: tail?.seconds, button: listen });
   });
   return [listen, transcript];
 }
@@ -1451,6 +1528,12 @@ function renderJournal() {
         if (selected.size === 2) selected.delete(selected.values().next().value);
         selected.add(id);
       }
+      if (game.compared || comparisonFeedback) comparisonFeedback = 'pairChanged';
+      if (game.compared) {
+        game.compared = false;
+        save();
+      }
+      selectedSource = '';
       renderComparison();
     });
     controls.append(listen, button);
@@ -1461,8 +1544,12 @@ function renderJournal() {
   recordings.hidden = !options.childElementCount;
   renderComparison();
 }
+const matchingSelection = () => selected.size === MATCHING_RECORDINGS.length && MATCHING_RECORDINGS.every((id) => selected.has(id));
+const canConnectComparison = () => game.compared && matchingSelection() && !known('proof') && known('mic') && known('schedule');
+
 function renderComparison() {
   const proven = known('proof');
+  const compared = game.compared && matchingSelection();
   for (const button of $('compare-options').querySelectorAll('[data-recording]')) {
     const included = selected.has(button.dataset.recording);
     button.setAttribute('aria-pressed', String(included));
@@ -1474,19 +1561,26 @@ function renderComparison() {
   $('proof-path')?.toggleAttribute('hidden', !proven);
   $('journal-swap')?.toggleAttribute('hidden', !proven || !actionButton('swap'));
   $('compare').disabled = selected.size !== 2 || proven;
+  text('compare', comparisonFeedback === 'pairChanged' ? 'compareAgain' : 'compare');
+  const leak = leakRecordingCopy();
+  const shortTitle = (id) => t(id === 'leak' ? leak.shortTitle : CLUES[id].shortTitle);
+  if ($('compare-pair')) {
+    const showPair = compared && !proven || comparisonFeedback === 'pairNo';
+    $('compare-pair').hidden = !showPair;
+    if (showPair) text('compare-pair', 'comparedPair', ...[...selected].map(shortTitle));
+  }
   if ($('compare-selection')) {
     $('journal-compare-actions').hidden = proven || RECORDINGS.filter(known).length < 2;
     $('compare-selection-summary').hidden = false;
     text('compare-selected-count', 'compareSelectedCount', selected.size);
-    const leak = leakRecordingCopy();
     $('compare-selection').replaceChildren(...[...selected].map((id) => {
       const title = id === 'leak' ? leak.title : CLUES[id].title;
-      const item = node('li', t(id === 'leak' ? leak.shortTitle : CLUES[id].shortTitle));
+      const item = node('li', shortTitle(id));
       item.title = t(title);
       return item;
     }));
   }
-  const readyToConnect = game.compared && !proven && known('mic') && known('schedule');
+  const readyToConnect = canConnectComparison();
   $('source-choice').hidden = !readyToConnect;
   $('compare-evidence').hidden = !readyToConnect && !proven;
   for (const id of ['proof-taps-evidence', 'proof-files-evidence']) $(id)?.toggleAttribute('hidden', !proven);
@@ -1494,13 +1588,13 @@ function renderComparison() {
   const micWasOff = r.leaked ? r.leakMicOff : !r.mic;
   text('compare-mic-evidence', proven && game.proofMicOff ? 'proofMicOffEvidence'
     : !proven && micWasOff ? 'compareMicOffEvidence' : 'compareMicIndependentEvidence');
-  $('connect').disabled = !selectedSource;
+  $('connect').disabled = !readyToConnect || !selectedSource;
   for (const button of $('source-choice').querySelectorAll('[data-source]')) {
     button.setAttribute('aria-pressed', String(button.dataset.source === selectedSource));
   }
   const proof = r.leaked ? 'pairConnectedThisRun' : r.queued ? 'pairConnectedPrevented' : 'pairConnected';
   const micPrompt = r.elapsed === CUE_TIME - 1 ? 'pairNeedMicDeadline' : 'pairNeedMic';
-  const feedback = comparisonFeedback || (known('proof') ? proof : game.compared
+  const feedback = comparisonFeedback || (proven ? proof : compared
     ? !known('schedule') ? 'pairNeedSchedule' : !known('mic') ? micPrompt : 'pairYes' : '');
   $('compare-result').hidden = !feedback;
   $('compare-decision')?.toggleAttribute('hidden', feedback !== 'pairNeedMicDeadline');
@@ -1523,9 +1617,10 @@ for (const id of ['incident-compare', 'excerpt-compare']) {
   });
 }
 $('compare').addEventListener('click', () => {
-  if (selected.size !== 2) return;
-  game.compared = selected.has('leak') && selected.has('practice');
+  if (selected.size !== 2 || known('proof')) return;
+  game.compared = matchingSelection();
   comparisonFeedback = game.compared ? '' : 'pairNo';
+  selectedSource = '';
   save();
   renderComparison();
   $('compare-result').scrollIntoView({ block: 'center' });
@@ -1533,13 +1628,14 @@ $('compare').addEventListener('click', () => {
 });
 for (const button of $('source-choice').querySelectorAll('[data-source]')) {
   button.addEventListener('click', () => {
+    if (!canConnectComparison()) return;
     selectedSource = button.dataset.source;
     comparisonFeedback = '';
     renderComparison();
   });
 }
 $('connect').addEventListener('click', () => {
-  if (!game.compared || !known('mic') || !known('schedule')) return;
+  if (!canConnectComparison() || !selectedSource) return;
   if (selectedSource !== 'file') {
     comparisonFeedback = 'sourceWrong';
     renderComparison();
@@ -1549,6 +1645,7 @@ $('connect').addEventListener('click', () => {
   game.proofMicOff = game.run.leaked ? game.run.leakMicOff : !game.run.mic;
   if (!game.run.outcome) record('logProof');
   comparisonFeedback = '';
+  if (audio === journalAudio) stopAudio();
   save();
   render();
   renderJournal();
@@ -1581,19 +1678,22 @@ $('journal').addEventListener('close', () => {
   journalOpener = null;
 });
 function playMonitor() {
+  const button = $('monitor');
+  if (stopRecording(button)) return;
   const [, caption, clip] = monitorInfo();
   monitorSelection = caption;
   render();
   revealMobilePanel($('monitor-caption'));
-  if (clip === 'question' && awaitingQuestion(game.run)) playQuestion(true);
-  else if (clip === 'leak') playIncident(true);
-  else playAudio(clip, true);
+  if (clip === 'question' && awaitingQuestion(game.run)) playQuestion(true, button);
+  else if (clip === 'leak') playIncident(true, null, button);
+  else playAudio(clip, true, null, { button });
 }
 $('monitor').addEventListener('click', playMonitor);
-$('replay-incident').addEventListener('click', () => {
+$('replay-incident').addEventListener('click', ({ currentTarget: button }) => {
+  if (stopRecording(button)) return;
   monitorSelection = 'incidentTranscript';
   renderScene();
-  playIncident(true);
+  playIncident(true, null, button);
 });
 $('save-excerpt').addEventListener('click', () => {
   if (monitorSelection !== 'future' || known('leak')) return;
@@ -1605,6 +1705,17 @@ $('save-excerpt').addEventListener('click', () => {
   render();
   if (!$('excerpt-compare').hidden) $('excerpt-compare').focus();
   else $('monitor-caption').focus({ preventScroll: true });
+});
+$('other-actions-open')?.addEventListener('click', () => {
+  if (otherActions.open) return;
+  $('other-actions-list').append($('actions'));
+  otherActions.returnValue = '';
+  otherActions.showModal();
+});
+$('other-actions-close')?.addEventListener('click', () => otherActions.close());
+otherActions?.addEventListener('close', () => {
+  if (!otherActions.open && $('actions').parentElement === $('other-actions-list')) $('actions-home').append($('actions'));
+  if (!otherActions.returnValue && !$('other-actions-open').hidden) $('other-actions-open').focus({ preventScroll: true });
 });
 $('review').addEventListener('click', () => {
   stopAudio();
@@ -1673,7 +1784,9 @@ $('epilogue').addEventListener('close', () => {
   if (back === 'menu-epilogue') $('menu').open = true;
   $(back).focus({ preventScroll: true });
 });
-$('end-replay').addEventListener('click', () => replayEnding(game.run, true));
+$('end-replay').addEventListener('click', ({ currentTarget: button }) => {
+  if (!stopRecording(button)) replayEnding(game.run, button);
+});
 $('ending-resume')?.addEventListener('click', () => {
   const scene = endingScene;
   if (!scene?.paused) return;
@@ -1758,6 +1871,7 @@ function renderLanguage() {
   mobileActions?.setAttribute('aria-label', t('actions'));
 }
 $('language').addEventListener('click', () => {
+  if (manualRecording) stopAudio();
   game.language = game.language === 'ko' ? 'en' : 'ko';
   const url = new URL(location.href);
   url.searchParams.set('lang', game.language);
