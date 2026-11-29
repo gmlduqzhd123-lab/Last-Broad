@@ -547,7 +547,7 @@ const SCHOOL_COPY = {
   replayReturn: ['결말로 돌아가기', 'Back to the ending'],
   relayScorePending: ['발표 대기', 'Awaiting the result'],
   replayScoreBefore: ['발표 전 점수', 'Score before announcement'],
-  replayScorePublished: ['당시 공개 점수', 'Recorded public score'],
+  replayScorePublished: ['당시 공개 점수', 'Recorded score'],
   winnerReactionsTitle: ['두 교실에 우승 발표 도착', 'Classroom reactions'],
   winnerReactionsCue: ['12:40 · 교실 점수판 갱신', '12:40 · Classroom scoreboards updated'],
   winnerReactionsScene: ['지우가 마이크를 내립니다. 교실에서 두 팀의 목소리가 들려옵니다.',
