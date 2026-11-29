@@ -1146,14 +1146,21 @@ function renderClassrooms(view) {
 function liveEndingView() {
   if (!endingScene) return null;
   const { beat } = endingScene;
-  if (beat === 'announce') return {
-    title: 'winnerLiveTitle', caption: endingScene.kind === 'backup' ? 'winnerBackupCaption' : 'winnerLiveCaption', cue: 'winnerLiveCue',
-    line: 'winnerLiveScene', status: 'winnerLiveStatus', mic: 'open', file: 'liveNotice', skip: 'winnerReactionSkip',
-  };
-  if (beat === 'winnerReaction') return {
-    title: 'winnerReactionsTitle', cue: 'winnerReactionsCue',
-    line: 'winnerReactionsScene', status: 'winnerReactionsTitle', mic: 'off', file: 'closed', published: true, skip: 'winnerContinue',
-  };
+  if (inWinnerBroadcast(endingScene)) {
+    const caption = endingScene.kind === 'backup' ? 'winnerBackupCaption' : 'winnerLiveCaption';
+    const view = beat === 'announce' ? {
+      caption, title: 'winnerLiveTitle', cue: 'winnerLiveCue',
+      line: 'winnerLiveScene', status: 'winnerLiveStatus', mic: 'open', file: 'liveNotice', skip: 'winnerReactionSkip',
+    } : {
+      caption, title: 'winnerReactionsTitle', cue: 'winnerReactionsCue',
+      line: 'winnerReactionsScene', status: 'winnerReactionsTitle', mic: 'off', file: 'closed', published: true, skip: 'winnerContinue',
+    };
+    if (!endingScene.replay) return view;
+    return {
+      ...view, cue: 'replayAnnouncementCue', line: 'replayScene', status: 'replayRecording', mic: 'off', file: 'replayRecording',
+      skip: beat === 'announce' ? view.skip : '',
+    };
+  }
   if (beat === 'winnerReady') return {
     title: 'winnerReadyTitle', caption: 'winnerReadyCaption', cue: 'winnerReadyCue',
     line: 'winnerReadyCaption', status: 'winnerReadyTitle', mic: 'off', file: 'announcementStandby', standby: true,
@@ -1219,7 +1226,8 @@ function renderRelayScreen(live) {
   scores.hidden = !finale;
   if (!finale) return;
   scores.dataset.published = String(Boolean(live.published));
-  const label = live.published ? 'publicScoreLabel' : 'relayScorePending';
+  const label = endingScene.replay ? (live.published ? 'replayScorePublished' : 'replayScoreBefore')
+    : live.published ? 'publicScoreLabel' : 'relayScorePending';
   const value = scoreLine(live.published ? r.outcome : '');
   if ($('relay-score-label').textContent !== t(label)) text('relay-score-label', label);
   if ($('relay-score-value').textContent !== value) $('relay-score-value').textContent = value;
@@ -1228,6 +1236,7 @@ function renderRelayScreen(live) {
 function renderScene(live = liveEndingView()) {
   const r = game.run;
   const paused = endingScene?.paused;
+  const replay = endingScene?.replay;
   const relay = canStartBackup(r);
   document.body.dataset.relay = String(relay);
   $('relay-incident').hidden = !relay;
@@ -1247,8 +1256,8 @@ function renderScene(live = liveEndingView()) {
   $('scene').dataset.room = r.room;
   text('place', r.room);
   const published = !live || live.published;
-  $('scoreboard').textContent = scoreLine(published || endingScene?.replay ? r.outcome : '');
-  $('public-score-pending').hidden = !r.checked || Boolean(r.outcome && (published || endingScene?.replay));
+  $('scoreboard').textContent = scoreLine(published || replay ? r.outcome : '');
+  $('public-score-pending').hidden = !r.checked || Boolean(r.outcome && (published || replay));
   if (relay) renderIncidentCaptions();
   else text('scene-line', paused ? 'endingPaused' : live ? live.line
     : r.outcome ? RESULT_SCENES[r.outcome].text : r.swapBriefPending ? 'swapBriefScene' : r.queued && r.elapsed === CUE_TIME ? 'questionClip'
@@ -1260,10 +1269,10 @@ function renderScene(live = liveEndingView()) {
   $('fast-wait-summary')?.toggleAttribute('hidden', !showFastWait);
   $('pre-broadcast-line').hidden = !leadIn || waiting || r.message === 'teacherEnvelopeReply';
   if (!$('pre-broadcast-line').hidden) text('pre-broadcast-line', leadIn.caption);
-  const onAir = !standbyLabel && (Boolean(live && !published) || r.handoffPending || (!r.outcome && !r.assigned));
+  const onAir = !replay && !standbyLabel && (Boolean(live && !published) || r.handoffPending || (!r.outcome && !r.assigned));
   $('air-label').dataset.held = String(!onAir);
-  $('air-label').dataset.mode = standbyLabel ? 'standby' : onAir ? 'live' : 'off';
-  $('air-label').lastElementChild.textContent = standbyLabel ? t(standbyLabel) : onAir ? 'ON AIR' : 'OFF AIR';
+  $('air-label').dataset.mode = replay ? 'replay' : standbyLabel ? 'standby' : onAir ? 'live' : 'off';
+  $('air-label').lastElementChild.textContent = replay ? t('replayRecording') : standbyLabel ? t(standbyLabel) : onAir ? 'ON AIR' : 'OFF AIR';
   const micState = paused ? 'off' : live?.mic ?? (r.handoffPending ? 'jiuMic' : r.mic && (onAir || relay) ? 'open' : 'off');
   const pendingQuestion = awaitingQuestion(r);
   const questionReceived = r.queued && r.questionDelivered && r.elapsed === CUE_TIME;
@@ -1276,7 +1285,12 @@ function renderScene(live = liveEndingView()) {
     : questionStandby ? 'cueSwapped' : r.assigned ? 'consoleHeld'
     : r.leaked ? 'consoleAccident' : pendingQuestion ? 'questionDeliveryStatus' : r.elapsed >= CUE_TIME ? 'consoleClean' : 'consoleReady'));
   text('mic-status', micState);
-  if (relay) text('relay-mic', 'relayMic', t(r.leakMicOff ? 'off' : 'open'));
+  if (relay) {
+    const hasOriginal = known('practice');
+    text('relay-mic', 'relayMic', t(r.leakMicOff ? 'off' : 'open'));
+    $('relay-compare').dataset.needsOriginal = String(!hasOriginal);
+    text('relay-compare-readiness', known('proof') ? 'relayProofReady' : hasOriginal ? 'relayCanCompare' : 'relayNeedsOriginal');
+  }
   text('file-status', file);
   text('headphone-status', announcementStandby ? 'announcementTalkback' : 'private');
   $('mic-channel').dataset.state = micState === 'off' ? 'off' : 'live';
@@ -1363,8 +1377,10 @@ function renderEnding(live) {
   $('ending').hidden = !r.outcome || endingScene?.beat === 'winnerReady';
   if (!r.outcome) return;
   const paused = Boolean(endingScene?.paused);
+  const replay = Boolean(endingScene?.replay);
   $('ending').dataset.beat = endingScene?.beat ?? 'result';
   $('ending').dataset.paused = String(paused);
+  $('ending').dataset.replay = String(replay);
   $('ending-resume-panel')?.toggleAttribute('hidden', !paused);
   $('ending-routes-panel')?.setAttribute('hidden', '');
   const showingBackupOptions = endingScene?.beat === 'question';
@@ -1374,10 +1390,11 @@ function renderEnding(live) {
   for (const id of ['ending-count', 'ending-story', 'ending-next', 'rewind', 'end-replay']) $(id).hidden = Boolean(live);
   $('ending-skip').hidden = paused || !live?.skip;
   $('ending-skip').classList.toggle('primary', endingScene?.beat === 'winnerReaction');
+  $('replay-return').hidden = !replay;
   $('replay-announcement').hidden = Boolean(live) || !WINNER_AUDIO[r.outcome];
   $('ending-epilogue').hidden = Boolean(live) || !epilogueUnlocked();
   text('ending-epilogue', game.epilogueSeen ? 'epilogueReplay' : 'epilogueOpen');
-  $('ending-actions').hidden = paused || Boolean(live && !live.skip && !showingBackupOptions);
+  $('ending-actions').hidden = paused || Boolean(live && !live.skip && !showingBackupOptions && !replay);
   $('ending-on-air').hidden = paused || !live || live.mic === 'off';
   $('ending-standby').hidden = !live?.standby;
   $('hold-receipts').hidden = paused || r.outcome !== 'held' || endingScene?.beat === 'notice';
@@ -1397,10 +1414,10 @@ function renderEnding(live) {
   }
   if (live) {
     text('ending-skip', live.skip);
-    text('ending-category', endingScene.replay ? 'replayAnnouncementCue' : live.cue);
+    text('ending-category', live.cue);
     text('ending-title', live.title);
     $('ending-caption').hidden = paused || !live.caption;
-    text('ending-caption', live.caption);
+    if ($('ending-caption').textContent !== t(live.caption)) text('ending-caption', live.caption);
     return;
   }
   const ending = endingFor(r);
@@ -1446,7 +1463,7 @@ function renderClock(minute, live, classrooms) {
   const phase = { received: 'classroomHeard', solving: 'classroomSolving', first: 'classroomAnswerIn', ready: 'clockAnswersReady' }[classrooms?.phase];
   const paused = endingScene?.paused;
   const airing = !paused && (live?.mic === 'open' || live?.mic === 'jiuMic' || awaitingQuestion(r) || r.handoffPending);
-  face.dataset.mode = airing ? 'live' : paused || r.swapBriefPending || showingAnnouncementPrep(r) ? 'standby' : '';
+  face.dataset.mode = endingScene?.replay ? 'replay' : airing ? 'live' : paused || r.swapBriefPending || showingAnnouncementPrep(r) ? 'standby' : '';
   if (paused) text('budget', 'endingPaused');
   else if (showingAnnouncementPrep(r)) text('budget', r.announcementReady || r.outcome ? 'clockWinnerReady' : 'clockClassReady');
   else if (gradingQuiz()) text('budget', 'clockGrading');
@@ -1612,6 +1629,9 @@ function cluePlayback(id, title, label, tail = null) {
 
 function renderJournal() {
   const leak = leakRecordingCopy();
+  const atLeak = canStartBackup(game.run);
+  text('journal-close', atLeak ? 'relayBackShort' : 'close');
+  $('journal-close').setAttribute('aria-label', t(atLeak ? 'relayBackDecision' : 'close'));
   $('journal-clues').replaceChildren(...game.known.map((id) => {
     const clue = CLUES[id];
     const { title, fact } = id === 'leak' ? leak : clue;
@@ -1661,6 +1681,7 @@ function renderJournal() {
     return sample;
   }));
   $('recording-missing').hidden = !known('leak') || known('practice');
+  text('recording-missing', atLeak ? 'relayMissingOriginal' : 'recordingMissing');
   recordings.hidden = !options.childElementCount;
   renderComparison();
 }
@@ -1668,6 +1689,10 @@ const matchingSelection = () => selected.size === MATCHING_RECORDINGS.length && 
 const canConnectComparison = () => game.compared && matchingSelection() && !known('proof') && known('mic') && known('schedule');
 
 function renderComparison() {
+  const r = game.run;
+  const atLeak = canStartBackup(r);
+  const needsOriginal = !known('practice');
+  const needsQueue = !known('schedule');
   const proven = known('proof');
   const compared = game.compared && matchingSelection();
   for (const button of $('compare-options').querySelectorAll('[data-recording]')) {
@@ -1676,8 +1701,7 @@ function renderComparison() {
     button.textContent = t(included ? 'recordingSelected' : 'recordingSelect');
     button.hidden = proven;
   }
-  const r = game.run;
-  $('compare-prompt')?.toggleAttribute('hidden', proven);
+  $('compare-prompt')?.toggleAttribute('hidden', proven || (atLeak && needsOriginal));
   $('proof-path')?.toggleAttribute('hidden', !proven);
   $('journal-swap')?.toggleAttribute('hidden', !proven || !actionButton('swap'));
   $('compare').disabled = selected.size !== 2 || proven;
@@ -1714,10 +1738,17 @@ function renderComparison() {
   }
   const proof = r.leaked ? 'pairConnectedThisRun' : r.queued ? 'pairConnectedPrevented' : 'pairConnected';
   const micPrompt = r.elapsed === CUE_TIME - 1 ? 'pairNeedMicDeadline' : 'pairNeedMic';
+  const queuePrompt = atLeak ? 'pairNeedScheduleAtLeak' : 'pairNeedSchedule';
   const feedback = comparisonFeedback || (proven ? proof : compared
-    ? !known('schedule') ? 'pairNeedSchedule' : !known('mic') ? micPrompt : 'pairYes' : '');
-  $('compare-result').hidden = !feedback;
+    ? needsQueue ? queuePrompt : !known('mic') ? micPrompt : 'pairYes' : '');
+  const showGuide = atLeak && !proven && (needsOriginal || (compared && needsQueue));
+  $('relay-journal-guide').hidden = !showGuide;
+  if (showGuide) {
+    text('relay-next-plan', needsOriginal ? (needsQueue ? 'relayNextBoth' : 'relayNextOriginal') : 'relayNextQueue');
+  }
+  $('compare-result').hidden = !feedback && !showGuide;
   $('compare-decision')?.toggleAttribute('hidden', feedback !== 'pairNeedMicDeadline');
+  $('compare-feedback').hidden = !feedback;
   text('compare-feedback', feedback);
 }
 function openJournal() {
@@ -1733,7 +1764,9 @@ function openJournal() {
 for (const id of ['relay-compare', 'incident-compare', 'excerpt-compare']) {
   $(id).addEventListener('click', () => {
     openJournal();
-    $('compare-title').focus();
+    const title = $('compare-title');
+    if (id === 'relay-compare') title.scrollIntoView({ block: 'start' });
+    title.focus({ preventScroll: id === 'relay-compare' });
   });
 }
 $('compare').addEventListener('click', () => {
@@ -1837,7 +1870,19 @@ otherActions?.addEventListener('close', () => {
   if (!otherActions.open && $('actions').parentElement === $('other-actions-list')) $('actions-home').append($('actions'));
   if (!otherActions.returnValue && !$('other-actions-open').hidden) $('other-actions-open').focus({ preventScroll: true });
 });
-$('investigation-back').addEventListener('click', () => investigationConfirm.close());
+function cancelInvestigation() {
+  pendingInvestigation = null;
+  investigationConfirm.close();
+  if (otherActions.open) otherActions.close('decision');
+  revealPanel($('scene'), true);
+  primaryAction()?.focus({ preventScroll: true });
+}
+
+$('investigation-back').addEventListener('click', cancelInvestigation);
+investigationConfirm.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  cancelInvestigation();
+});
 $('investigation-go').addEventListener('click', () => {
   const choice = pendingInvestigation;
   pendingInvestigation = null;
@@ -1918,6 +1963,9 @@ $('end-replay').addEventListener('click', ({ currentTarget: button }) => {
   if (!stopRecording(button)) replayEnding(game.run, button);
 });
 $('replay-announcement').addEventListener('click', replayWinnerAnnouncement);
+$('replay-return').addEventListener('click', () => {
+  if (endingScene?.replay) finishEndingScene(false);
+});
 $('ending-resume')?.addEventListener('click', () => {
   const scene = endingScene;
   if (!scene?.paused) return;

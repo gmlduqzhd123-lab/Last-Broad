@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=22">
-  <script defer src="./school-copy.js?v=22"></script>
-  <script defer src="./school.js?v=22"></script>
+  <link rel="stylesheet" href="./school.css?v=23">
+  <script defer src="./school-copy.js?v=23"></script>
+  <script defer src="./school.js?v=23"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -99,7 +99,7 @@
               <div class="relay-controls">
                 <div class="relay-replay" id="relay-replay-slot"></div>
                 <button class="listen relay-compare" id="relay-compare" type="button" aria-haspopup="dialog" aria-controls="journal">
-                  <span data-t="relayCompare">녹음 대조</span><small data-t="noCost">시간 유지</small>
+                  <span data-t="relayCompare">녹음 대조</span><small class="relay-compare-readiness" id="relay-compare-readiness"></small><small data-t="noCost">시간 유지</small>
                 </button>
               </div>
             </div>
@@ -258,6 +258,7 @@
             <button class="primary" id="rewind" type="button" data-t="rewind">12:32로 되감기</button>
             <button class="utility" id="end-replay" type="button" data-t="replayEnding">결말 음성 듣기</button>
             <button class="utility" id="ending-skip" type="button" data-t="endingSkip" hidden>결과 바로 보기</button>
+            <button class="utility" id="replay-return" type="button" data-t="replayReturn" hidden>결말로 돌아가기</button>
             <button class="primary" id="backup-confirm" type="button" data-t="backupConfirm" aria-describedby="ending-caption" hidden>문제 확인 · 두 교실 풀이 보기</button>
           </div>
         </section>
@@ -313,9 +314,15 @@
       <ol id="journal-clues" class="clues"></ol>
       <section id="compare-area" class="compare" aria-labelledby="compare-title">
         <h3 id="compare-title" data-t="compareTitle" tabindex="-1">녹음 두 개를 대조하기</h3>
+        <p id="recording-missing" data-t="recordingMissing" hidden>방송실에서 아침 연습 원본을 찾으면 두 소리를 비교할 수 있어요.</p>
         <div class="compare-result" id="compare-result" hidden>
           <p id="compare-feedback" role="status" tabindex="-1"></p>
           <p id="compare-pair" class="compare-pair" hidden></p>
+          <div class="relay-journal-guide" id="relay-journal-guide" hidden>
+            <p data-t="relayKeepBackup">이번 회차에는 두 교실로 돌아가 예비 문제를 진행할 수 있어요.</p>
+            <p><strong data-t="relayNextTurn">다음 회차</strong> <span id="relay-next-plan"></span></p>
+            <p class="relay-journal-mobile" data-t="relayNextMobile">휴대폰에서는 ‘다른 행동’도 확인하세요.</p>
+          </div>
           <div class="compare-decision" id="compare-decision" hidden>
             <button class="utility" id="journal-continue" type="button" data-t="journalContinue">이번 회차 계속</button>
             <button class="primary" id="journal-rewind" type="button" data-t="rewind">12:32로 되감기</button>
@@ -346,7 +353,6 @@
             <p class="clue-transcript" id="leak-sample-caption" hidden></p>
           </div>
         </div>
-        <p id="recording-missing" data-t="recordingMissing" hidden>방송실에서 아침 연습 원본을 찾으면 두 소리를 비교할 수 있어요.</p>
         <div class="compare-options" id="compare-options"></div>
       </section>
     </div>
@@ -368,7 +374,7 @@
     <div class="dialog-heading"><h2 id="investigation-title" data-t="investigationTitle">이번 회차에는 예비 문제를 방송할 수 없어요</h2></div>
     <div class="dialog-body"><p id="investigation-message"></p></div>
     <div class="dialog-actions">
-      <button class="utility" id="investigation-back" type="button" data-t="investigationBack" autofocus>돌아가기</button>
+      <button class="utility" id="investigation-back" type="button" data-t="relayBackDecision" autofocus>두 교실 선택으로 돌아가기</button>
       <button class="primary" id="investigation-go" type="button" data-t="investigationGo">예비 문제를 포기하고 조사</button>
     </div>
   </dialog>
@@ -378,6 +384,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v22.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v23.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>
