@@ -136,7 +136,9 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
 .relay-mic { color: var(--muted); font-size: .8rem; }
 .relay-voice-bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
 :is(#relay-restart, #relay-previous) { padding: 4px 7px; font-size: .78rem; line-height: 1.2; }
-#relay-previous { color: var(--mint); }
+#relay-previous { display: inline-grid; align-content: center; gap: 2px; color: var(--mint); }
+#relay-previous-position { font-size: .72rem; }
+#handoff-skip { margin-top: 6px; }
 .relay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 3px; }
 .relay-controls .listen { width: max-content; color: var(--paper); }
 .relay-compare.listen { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -314,6 +316,10 @@ button[data-action="askEnvelope"] { grid-column: 1 / -1; }
 .archive-tabs button[aria-pressed="true"] { border-color: #8ab9d3; background: #32485d; color: #e3f4ff; font-weight: 750; }
 #replay-scene-audio[data-playback="playing"] { border-color: var(--mint); color: var(--mint); }
 .ending #ending-caption { font-weight: 700; color: var(--gold); min-height: 1.65em; margin-bottom: 6px; white-space: pre-line; }
+#ending[data-beat="announce"] #ending-caption { display: grid; }
+#ending[data-beat="announce"] #ending-caption > span,
+#ending[data-beat="announce"] #ending-caption::before { grid-area: 1 / 1; }
+#ending[data-beat="announce"] #ending-caption::before { content: attr(data-winner-line); visibility: hidden; }
 .ending[data-beat="winnerReaction"] #ending-caption {
   padding: 5px 8px; border-inline-start: 2px solid var(--gold); background: var(--deep); font-size: .93rem;
 }
@@ -353,7 +359,9 @@ dialog::backdrop { background: #080e17bb; }
 }
 #journal-caption-source { grid-area: 1 / 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mint); font-size: .78rem; font-weight: 700; }
 #journal-caption-text { grid-area: 2 / 1; overflow: auto; overscroll-behavior: contain; white-space: pre-line; color: var(--paper); font-size: .85rem; line-height: 1.36; }
-#journal-repeat { grid-area: 1 / 2 / span 2; align-self: center; font-size: .8rem; }
+.journal-caption-actions { grid-area: 1 / 2 / span 2; align-self: center; display: flex; gap: 4px; }
+.journal-caption-actions button { font-size: .8rem; }
+#journal-transport { inline-size: 7.75rem; }
 .journal-compare-actions {
   display: flex; flex-shrink: 0; justify-content: space-between; align-items: center; gap: 8px;
   padding: 8px 14px; border-top: 1px solid var(--line); background: var(--deep);
@@ -489,7 +497,10 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   #ending[data-replay="true"] .archive-tabs { width: 100%; }
   #ending[data-replay="true"] #relay-ending-rooms .relay-rooms { height: clamp(72px, 15dvh, 128px); }
   #ending[data-replay="true"] #ending-actions > button { padding: 5px 6px; font-size: .88rem; line-height: 1.2; overflow-wrap: anywhere; }
-  #journal-repeat { max-width: 83px; padding: 4px 7px; line-height: 1.2; word-break: keep-all; }
+  .journal-caption { height: 6.5625rem; flex-basis: 6.5625rem; }
+  .journal-caption-actions { display: grid; width: 83px; }
+  .journal-caption-actions button { padding: 4px 7px; line-height: 1.2; word-break: keep-all; }
+  #journal-transport { inline-size: 100%; }
   .scene { min-height: 125px; }
   .scene-inner { padding: 9px 10px; }
   #game-title { font-size: clamp(1.32rem, 5vw, 1.8rem); margin-block: 2px 4px; }

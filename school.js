@@ -24,9 +24,9 @@ const PRE_BROADCAST = {
   [CUE_TIME - 1]: { caption: 'classroomReadySignal', clip: 'classroomCue' },
 };
 const INCIDENT_BEATS = [
-  { phase: 'answer', clip: 'leak', readTime: 1300 },
-  { phase: 'student', clip: 'student', readTime: 2500 },
-  { phase: 'jiu', clip: 'deadline', readTime: 4400 },
+  { phase: 'answer', clip: 'leak', readTime: 1300, feed: 'relayFeed', speaker: 'relaySpeaker', caption: 'relayAnswerCue' },
+  { phase: 'student', clip: 'student', readTime: 2500, feed: 'relayFeedStudent', speaker: 'relayStudent', caption: 'relayStudentLine' },
+  { phase: 'jiu', clip: 'deadline', readTime: 4400, feed: 'relayFeedJiu', speaker: 'relayJiuSpeaker', caption: 'relayJiuLine' },
 ];
 const CLUES = {
   future: { title: 'futureClue', fact: 'futureFact', caption: 'future', clip: 'future' },
@@ -51,6 +51,8 @@ const JOURNAL_CAPTION_CUES = {
   question: [[0, 'journalQuestionIntro'], [3.04, 'journalQuestionPrompt'],
     [6.74, 'journalQuestionFirst'], [8.23, 'journalQuestionSecond'], [9.64, 'journalQuestionThird']],
 };
+const JOURNAL_CLIPS = new Set([...Object.values(CLUES), ...Object.values(RECORDING_TAILS)]
+  .map(({ clip }) => clip).filter(Boolean));
 const ENDINGS = {
   held: { title: 'endHeldTitle', caption: 'endHeldCaption', story: 'endHeldStory', clip: 'hold' },
   backup: { title: 'endBackupTitle', caption: 'winnerBackupCaption', story: 'endBackupStory', clip: 'backupRestart' },
@@ -81,7 +83,11 @@ const QUIZ = {
   backup: { options: ['optionSolid', 'optionLiquid', 'optionGas'], submitted: [0, 1], correct: 0, question: 'gradeBackupQuestion', hint: 'gradeBackupHint' },
 };
 const TEAMS = ['blue', 'yellow'];
-const WINNER_AUDIO = { clean: 'winnerLive', backup: 'winnerBackup' };
+// Cue positions follow the team-name onset in the shipped announcement recordings.
+const WINNER_ANNOUNCEMENTS = {
+  clean: { clip: 'winnerLive', caption: 'winnerLiveCaption', nameAt: 1.52, duration: 2.664 },
+  backup: { clip: 'winnerBackup', caption: 'winnerBackupCaption', nameAt: 1.62, duration: 2.736 },
+};
 // These ranges follow the two voices in each classroom reaction recording.
 const WINNER_REACTIONS = {
   clean: { clip: 'cleanReactions', winner: 'yellow', winningLine: 'cleanYellowReaction', otherLine: 'cleanBlueReaction', firstVoice: [.25, 1.34], secondVoice: [2.02, 6.36] },
@@ -112,15 +118,16 @@ const actionButton = (id) => document.querySelector(`[data-action="${id}"]`);
 const primaryAction = () => document.querySelector('[data-primary="true"]');
 
 function readIncidentCheckpoint(position) {
-  return INCIDENT_BEATS.some((beat) => beat.phase === position?.phase)
-    && Number.isFinite(position.seconds) && position.seconds >= 0 && position.seconds <= 30
-    ? { phase: position.phase, seconds: position.seconds } : null;
+  if (!INCIDENT_BEATS.some((beat) => beat.phase === position?.phase)
+    || !Number.isFinite(position.seconds) || position.seconds < 0 || position.seconds > 30) return null;
+  const { phase, seconds } = position;
+  return position.userPaused === true ? { phase, seconds, userPaused: true } : { phase, seconds };
 }
 
 function load() {
   const fresh = {
     version: 2, loop: 1, known: ['future'], unlocked: [], compared: false, proofMicOff: false, seen: false, epilogueSeen: false,
-    language: 'ko', sound: false, previous: null, leakOrigin: '', run: newRun(),
+    language: 'ko', sound: false, previous: null, leakOrigin: '', journalPositions: {}, run: newRun(),
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -128,6 +135,10 @@ function load() {
     for (const flag of ['compared', 'proofMicOff', 'seen', 'sound', 'epilogueSeen']) fresh[flag] = saved[flag] === true;
     if (saved.language === 'en') fresh.language = 'en';
     if (Number.isSafeInteger(saved.loop) && saved.loop > 0) fresh.loop = saved.loop;
+    for (const clip of JOURNAL_CLIPS) {
+      const seconds = saved.journalPositions?.[clip];
+      if (Number.isFinite(seconds) && seconds > 0 && seconds <= 60) fresh.journalPositions[clip] = seconds;
+    }
     if (Array.isArray(saved.known)) fresh.known = [...new Set([...fresh.known, ...saved.known.filter((id) => Object.hasOwn(CLUES, id))])];
     if (['future', 'rewound'].includes(saved.leakOrigin)) fresh.leakOrigin = saved.leakOrigin;
     if (fresh.known.includes('schedule') && !fresh.known.includes('finalQuestion')) fresh.known.push('finalQuestion');
@@ -148,7 +159,7 @@ function load() {
     fresh.run.incidentPreviousCheckpoint = atLeak ? readIncidentCheckpoint(run.incidentPreviousCheckpoint) : null;
     fresh.run.archiveCheckpoint = null;
     const archive = run.archiveCheckpoint;
-    if (WINNER_AUDIO[run.outcome] && WINNER_BEATS.includes(archive?.beat)) {
+    if (WINNER_ANNOUNCEMENTS[run.outcome] && WINNER_BEATS.includes(archive?.beat)) {
       const positions = {};
       for (const beat of WINNER_BEATS) {
         const entry = archive.positions?.[beat];
@@ -335,9 +346,17 @@ function toggleSound() {
     }
     return;
   }
+  if (game.run.handoffPending) {
+    if (audio) audio.muted = !game.sound;
+    return;
+  }
   const scene = endingScene;
   if (scene?.replay) {
     setArchiveAutoSpeech(scene);
+    return;
+  }
+  if (scene?.beat === 'announce' && scene.announcementPlayer) {
+    scene.announcementPlayer.muted = !game.sound;
     return;
   }
   if (!game.sound) {
@@ -345,8 +364,7 @@ function toggleSound() {
     stopAudio();
     if (reactionTime !== undefined) showReactionSpeakers(scene, null, reactionTime);
   }
-  if (game.run.handoffPending) playHandoffNotice(game.run);
-  else if (game.sound && !intro && !$('epilogue').open) {
+  if (game.sound && !intro && !$('epilogue').open) {
     if (scene?.beat === 'winnerReaction') playClassroomReactions(scene);
     else if (game.run.swapBriefPending) playSwapBrief();
     else if (awaitingQuestion(game.run)) playQuestion();
@@ -443,7 +461,9 @@ function scheduleIncidentBeat(scene, advance, delay) {
 
 function incidentPosition() {
   if (!incidentScene) return game.run.incidentCheckpoint;
-  return { phase: incidentScene.phase, seconds: incidentScene.player?.currentTime || 0 };
+  const { phase, player, userPaused } = incidentScene;
+  const seconds = player?.currentTime || 0;
+  return userPaused ? { phase, seconds, userPaused: true } : { phase, seconds };
 }
 
 function rememberIncident() {
@@ -627,7 +647,7 @@ function replayEnding(run, button) {
   if (!ending) return;
   const play = (id, after = null) => playAudio(id, true, after, { button });
   const close = () => play(RESULT_SCENES[run.outcome].clip);
-  const playWinner = () => play(WINNER_AUDIO[run.outcome],
+  const playWinner = () => play(WINNER_ANNOUNCEMENTS[run.outcome].clip,
     () => play(WINNER_REACTIONS[run.outcome].clip, close));
   if (run.outcome === 'clean') { playWinner(); return; }
   play(ending.clip, () => {
@@ -658,9 +678,17 @@ function finishHandoff(run) {
 function playHandoffNotice(run) {
   clearTimeout(handoffTimer);
   const done = () => finishHandoff(run);
-  const player = playAudio(run.briefed ? 'handoffLiveKnown' : 'handoffLive', false, done);
-  handoffTimer = setTimeout(done, player ? 12500 : 3200);
+  const readNotice = () => {
+    clearTimeout(handoffTimer);
+    handoffTimer = setTimeout(done, run.briefed ? 7800 : 6300);
+  };
+  playAudio(run.briefed ? 'handoffLiveKnown' : 'handoffLive', false, done, {
+    keepTimeWhenMuted: true, onError: readNotice,
+  });
+  handoffTimer = setTimeout(done, 12500);
+  revealPanel($('scene'));
 }
+$('handoff-skip').addEventListener('click', () => finishHandoff(game.run));
 
 function askAboutEnvelope() {
   const run = game.run;
@@ -884,6 +912,33 @@ function archivePosition(track) {
 
 const archiveScorePublished = (scene) => scene.beat === 'winnerReaction' || archivePosition(scene.tracks.announce).ended;
 
+function setEndingCaption(key) {
+  const line = $('ending-caption-line');
+  const caption = t(key);
+  if (line.textContent !== caption) line.textContent = caption;
+}
+
+function renderWinnerCaption(scene) {
+  const { caption, nameAt } = WINNER_ANNOUNCEMENTS[scene.kind];
+  const position = scene.replay ? archivePosition(scene.tracks.announce) : null;
+  const named = position ? position.ended || position.seconds >= nameAt : scene.winnerNameSpoken;
+  setEndingCaption(named ? caption : 'winnerCaptionLead');
+}
+
+function followWinnerName(scene, player) {
+  const { nameAt } = WINNER_ANNOUNCEMENTS[scene.kind];
+  cancelAnimationFrame(scene.winnerFrame);
+  const update = () => {
+    if (endingScene !== scene || scene.beat !== 'announce' || audio !== player || player.paused) return;
+    if (player.currentTime < nameAt) scene.winnerFrame = requestAnimationFrame(update);
+    else {
+      scene.winnerNameSpoken = true;
+      renderWinnerCaption(scene);
+    }
+  };
+  update();
+}
+
 function rememberArchive(scene, open = true) {
   const positions = {};
   for (const beat of WINNER_BEATS) {
@@ -940,6 +995,7 @@ function renderArchivePlayback(scene) {
   text('ending-category', state === 'playing' ? 'replayAnnouncementCue' : state === 'paused' ? 'archivePausedCue' : 'archiveIdleCue');
   renderArchiveTime(scene);
   renderRelayScore(archiveScorePublished(scene), true);
+  if (scene.beat === 'announce') renderWinnerCaption(scene);
 }
 
 async function playArchiveAudio(scene, automatic = false) {
@@ -949,7 +1005,7 @@ async function playArchiveAudio(scene, automatic = false) {
   const isCurrent = () => endingScene === scene && scene.beat === beat && scene.tracks[beat] === track;
   const position = archivePosition(track);
   if (!track?.player || track.failed || position.ended) {
-    const clip = beat === 'announce' ? WINNER_AUDIO[scene.kind] : WINNER_REACTIONS[scene.kind].clip;
+    const clip = beat === 'announce' ? WINNER_ANNOUNCEMENTS[scene.kind].clip : WINNER_REACTIONS[scene.kind].clip;
     if (track?.source) URL.revokeObjectURL(track.source);
     const offset = position.ended ? 0 : position.seconds;
     track = { position: { ...position, seconds: offset, ended: false }, loading: offset > 0 };
@@ -982,6 +1038,7 @@ async function playArchiveAudio(scene, automatic = false) {
         if (!isCurrent()) return;
         renderArchivePlayback(scene);
         rememberArchive(scene);
+        if (beat === 'announce' && event === 'playing') followWinnerName(scene, player);
         if (beat !== 'winnerReaction') return;
         if (event === 'playing' && audio === player) showReactionSpeakers(scene, player);
         if (event === 'ended') {
@@ -1057,18 +1114,35 @@ function showWinnerReactions(scene) {
 
 function beginWinnerAnnouncement(scene) {
   scene.beat = 'announce';
+  scene.winnerNameSpoken = false;
   checkpointEnding(scene);
   if (scene.kind === 'backup') recordBackupBeat('logBackupAnnounced', scene.minute);
   save();
   render();
   revealPanel($('ending'), true);
   $('ending-title').focus({ preventScroll: true });
-  playEndingBeat(scene, WINNER_AUDIO[scene.kind], 2900, () => showWinnerReactions(scene));
+  const { clip, nameAt, duration } = WINNER_ANNOUNCEMENTS[scene.kind];
+  const done = () => showWinnerReactions(scene);
+  const readAnnouncement = () => {
+    clearSceneTimers(scene);
+    const seconds = scene.announcementPlayer?.currentTime ?? 0;
+    if (audio === scene.announcementPlayer) stopAudio();
+    later(scene, Math.max(0, nameAt - seconds) * 1000, () => {
+      scene.winnerNameSpoken = true;
+      renderWinnerCaption(scene);
+    });
+    later(scene, Math.max(0, duration - seconds) * 1000, done);
+  };
+  const player = scene.announcementPlayer = playAudio(clip, false, done, {
+    keepTimeWhenMuted: true, onError: readAnnouncement,
+  });
+  player.addEventListener('playing', () => followWinnerName(scene, player));
+  later(scene, 8000, readAnnouncement);
 }
 
 function replayWinnerAnnouncement() {
   const { outcome } = game.run;
-  if (endingScene || !WINNER_AUDIO[outcome]) return;
+  if (endingScene || !WINNER_ANNOUNCEMENTS[outcome]) return;
   if (rememberedArchive?.kind === outcome) {
     endingScene = rememberedArchive;
     const position = archivePosition(endingScene.tracks[endingScene.beat]);
@@ -1265,10 +1339,7 @@ function actionChoices() {
   const r = game.run;
   const choices = [];
   function offer(id, detail, run, free = false, label = id) { choices.push({ id, detail, run, free, label }); }
-  if (r.handoffPending) {
-    offer('continueHandoff', 'continueHandoffDetail', () => finishHandoff(r), true);
-    return choices;
-  }
+  if (r.handoffPending) return choices;
   if (r.leaked) {
     const lastChance = lastBackupChance(r);
     const canLeaveNow = canStartBackup(r);
@@ -1406,7 +1477,7 @@ function renderChoices() {
   const announcementAction = $('announcement-action');
   openingAction?.replaceChildren();
   announcementAction.replaceChildren();
-  $('choices').hidden = Boolean(r.outcome || gradingQuiz() || (r.questionDelivered && !r.classroomAnswersReady));
+  $('choices').hidden = Boolean(r.outcome || r.handoffPending || gradingQuiz() || (r.questionDelivered && !r.classroomAnswersReady));
   text('choices-heading', lastChance ? 'finalBackupTitle' : 'actions');
   $('backup-deadline-note').hidden = !lastChance;
   $('review').hidden = !r.elapsed || Boolean(r.outcome) || r.handoffPending;
@@ -1593,7 +1664,7 @@ function liveEndingView() {
   if (!endingScene) return null;
   const { beat } = endingScene;
   if (inWinnerBroadcast(endingScene)) {
-    const caption = endingScene.kind === 'backup' ? 'winnerBackupCaption' : 'winnerLiveCaption';
+    const { caption } = WINNER_ANNOUNCEMENTS[endingScene.kind];
     const view = beat === 'announce' ? {
       caption, title: 'winnerLiveTitle', cue: 'winnerLiveCue',
       line: 'winnerLiveScene', status: 'winnerLiveStatus', mic: 'open', file: 'liveNotice', skip: 'winnerReactionSkip',
@@ -1643,16 +1714,12 @@ function liveEndingView() {
 function renderIncidentCaptions(checkpoint) {
   if (document.body.dataset.relay !== 'true') return;
   const phase = incidentScene?.phase ?? checkpoint?.phase ?? 'ready';
-  const [status, speaker, caption] = {
-    answer: ['relayFeed', 'relaySpeaker', 'relayAnswerCue'],
-    student: ['relayFeedStudent', 'relayStudent', 'relayStudentLine'],
-    jiu: ['relayFeedJiu', 'relayJiuSpeaker', 'relayJiuLine'],
-    ready: ['relayFeedReady', 'relayStudent', 'relayStudentLine'],
-  }[phase];
+  const { feed, speaker, caption } = INCIDENT_BEATS.find((beat) => beat.phase === phase)
+    ?? { feed: 'relayFeedReady', speaker: 'relayStudent', caption: 'relayStudentLine' };
   $('relay-feed').dataset.phase = phase;
   const position = checkpoint || (incidentScene?.paused ? incidentPosition() : null);
   if (position) text('relay-feed-label', 'relayFeedResumeAt', t(speaker), playbackTime(position.seconds));
-  else text('relay-feed-label', incidentScene?.replay && audio ? 'relayFeedReplay' : status);
+  else text('relay-feed-label', incidentScene?.replay && audio ? 'relayFeedReplay' : feed);
   text('relay-speaker', speaker);
   if ($('scene-line').textContent !== t(caption)) text('scene-line', caption);
   $('relay-jiu').hidden = phase !== 'ready';
@@ -1724,6 +1791,7 @@ function renderScene(live = liveEndingView()) {
       : leadIn && waiting ? leadIn.caption
       : r.message || (game.loop > 1 ? 'remembered' : 'present'));
   const showStudent = !r.outcome && r.leaked && r.assigned && r.elapsed === CUE_TIME + 1;
+  $('handoff-skip').hidden = !r.handoffPending;
   $('handoff-student')?.toggleAttribute('hidden', !showStudent);
   const showFastWait = canStartBackup(r) && r.log.some((entry) => entry.text === 'logFastWait');
   $('fast-wait-summary')?.toggleAttribute('hidden', !showFastWait);
@@ -1780,7 +1848,12 @@ function renderScene(live = liveEndingView()) {
     monitor.querySelector('.play-symbol').textContent = relayPlaying ? 'Ⅱ' : '▶';
   }
   $('relay-restart').hidden = !relay || !(incidentScene || checkpoint);
-  $('relay-previous').hidden = !relay || !r.incidentPreviousCheckpoint;
+  const previous = r.incidentPreviousCheckpoint;
+  $('relay-previous').hidden = !relay || !previous;
+  if (relay && previous) {
+    const { speaker } = INCIDENT_BEATS.find((beat) => beat.phase === previous.phase);
+    text('relay-previous-position', 'relayPreviousPosition', t(speaker), playbackTime(previous.seconds));
+  }
   if (openingRecord) $('monitor').setAttribute('aria-describedby', 'opening-record-copy');
   else if (pausedDialogue) $('monitor').setAttribute('aria-describedby', 'relay-feed-label');
   else $('monitor').removeAttribute('aria-describedby');
@@ -1895,7 +1968,7 @@ function renderEnding(live) {
     }
   }
   $('replay-return').hidden = !replay;
-  $('replay-announcement').hidden = Boolean(live) || !WINNER_AUDIO[r.outcome];
+  $('replay-announcement').hidden = Boolean(live) || !WINNER_ANNOUNCEMENTS[r.outcome];
   $('ending-epilogue').hidden = Boolean(live) || !epilogueUnlocked();
   text('ending-epilogue', game.epilogueSeen ? 'epilogueReplay' : 'epilogueOpen');
   $('ending-actions').hidden = paused || Boolean(live && !live.skip && !showingBackupOptions && !replay);
@@ -1922,7 +1995,10 @@ function renderEnding(live) {
     text('ending-category', live.cue);
     text('ending-title', live.title);
     $('ending-caption').hidden = paused || !live.caption;
-    if ($('ending-caption').textContent !== t(live.caption)) text('ending-caption', live.caption);
+    if (endingScene.beat === 'announce') {
+      $('ending-caption').dataset.winnerLine = t(live.caption);
+      renderWinnerCaption(endingScene);
+    } else setEndingCaption(live.caption);
     if (replay) renderArchivePlayback(endingScene);
     return;
   }
@@ -1936,7 +2012,7 @@ function renderEnding(live) {
   else text('ending-category', 'endingLabel');
   text('ending-count', 'endingCount', game.unlocked.length);
   text('ending-title', ending.title);
-  text('ending-caption', ending.caption);
+  setEndingCaption(ending.caption);
   text('ending-story', ending.story);
   const remaining = missingEndingGoals();
   if (epilogueUnlocked()) text('ending-next', 'endAll');
@@ -2149,17 +2225,51 @@ function showJournalCaption(track, cue) {
   $('journal-caption-text').scrollTop = 0;
 }
 
-function setJournalPlayback(track, state) {
-  track.state = state;
-  const labels = { loading: 'journalAudioLoading', playing: 'journalAudioPause', paused: 'journalAudioResume', error: 'journalAudioRetry' };
-  const label = t(labels[state] ?? track.label);
-  const { button } = track;
+const journalCueAt = (track, seconds) => track.cues.findLastIndex(([start]) => seconds >= start);
+const journalAudioLabels = {
+  loading: 'journalAudioLoading', playing: 'journalAudioPause', paused: 'journalAudioResume', error: 'journalAudioRetry',
+};
+
+function renderJournalClipButton(button) {
+  const { journalClip, journalLabel, journalTitle } = button.dataset;
+  const state = journalTrack?.clip === journalClip ? journalTrack.state
+    : game.journalPositions[journalClip] ? 'paused' : 'ready';
+  const label = t(journalAudioLabels[state] ?? journalLabel);
   button.textContent = label;
-  button.setAttribute('aria-label', label + ' · ' + t(track.title));
+  button.setAttribute('aria-label', label + ' · ' + t(journalTitle));
   if (state === 'ready') delete button.dataset.recordingState;
   else button.dataset.recordingState = state;
   button.setAttribute('aria-disabled', String(state === 'loading'));
-  if (journalTrack === track) $('journal-repeat').disabled = state === 'loading';
+}
+
+function renderJournalClipButtons(clip) {
+  for (const button of $('journal').querySelectorAll(`[data-journal-clip="${clip}"]`)) renderJournalClipButton(button);
+}
+
+function renderJournalTransport() {
+  const state = journalTrack?.state;
+  const disabled = !journalTrack || state === 'loading';
+  const label = journalAudioLabels[state] ?? (state === 'ended' ? 'journalAudioRestart' : 'journalAudioStart');
+  text('journal-transport', label);
+  $('journal-transport').disabled = disabled;
+  $('journal-repeat').disabled = disabled;
+}
+
+function rememberJournalTrack(track = journalTrack) {
+  const player = track?.player;
+  if (!player || player.currentTime <= 0) return;
+  const seconds = player.ended ? undefined : player.currentTime;
+  if (seconds === game.journalPositions[track.clip]) return;
+  if (seconds === undefined) delete game.journalPositions[track.clip];
+  else game.journalPositions[track.clip] = seconds;
+  save();
+}
+
+function setJournalPlayback(track, state) {
+  track.state = state;
+  if (state === 'paused' || state === 'ended') rememberJournalTrack(track);
+  renderJournalClipButtons(track.clip);
+  renderJournalTransport();
 }
 
 function clearJournalPlayback() {
@@ -2167,10 +2277,11 @@ function clearJournalPlayback() {
   journalTrack = null;
   if (track) {
     if (audio === track.player) stopAudio(true);
+    rememberJournalTrack(track);
     if (track.source) URL.revokeObjectURL(track.source);
-    setJournalPlayback(track, 'ready');
+    renderJournalClipButtons(track.clip);
   }
-  $('journal-repeat').disabled = true;
+  renderJournalTransport();
 }
 
 function playJournalTrack(track) {
@@ -2214,7 +2325,7 @@ async function startJournalTrack(track, seconds = 0) {
       }
       return;
     }
-    const cue = track.cues.findLastIndex(([start]) => player.currentTime >= start);
+    const cue = journalCueAt(track, player.currentTime);
     if (cue !== track.cue) showJournalCaption(track, cue);
   };
   let frame;
@@ -2242,36 +2353,45 @@ async function startJournalTrack(track, seconds = 0) {
   playJournalTrack(track);
 }
 
+function toggleJournalTrack(track) {
+  if (track.state === 'playing') {
+    track.player.pause();
+    setJournalPlayback(track, 'paused');
+  } else if (track.state === 'paused') {
+    playJournalTrack(track);
+  } else if (track.state === 'ended') {
+    track.repeatUntil = null;
+    showJournalCaption(track, 0);
+    startJournalTrack(track);
+  } else if (track.state === 'error') {
+    startJournalTrack(track, track.start);
+  }
+}
+
 function cluePlayback(recording, title, label) {
-  const listen = node('button', t(label), 'utility');
+  const listen = node('button', '', 'utility');
   listen.type = 'button';
-  listen.setAttribute('aria-label', t(label) + ' · ' + t(title));
   listen.setAttribute('aria-controls', 'journal-caption');
+  listen.dataset.journalClip = recording.clip;
+  listen.dataset.journalTitle = title;
+  listen.dataset.journalLabel = label;
+  renderJournalClipButton(listen);
   listen.addEventListener('click', () => {
-    let track = journalTrack;
-    if (track?.button !== listen) {
-      clearJournalPlayback();
-      const cues = JOURNAL_CAPTION_CUES[recording.clip] ?? [[0, recording.caption]];
-      track = journalTrack = { button: listen, title, label, clip: recording.clip, cues, repeatUntil: null };
-      text('journal-caption-source', 'journalCaptionSource', t(label), t(title));
-      showJournalCaption(track, 0);
-      startJournalTrack(track);
-    } else if (track.state === 'playing') {
-      track.player.pause();
-      setJournalPlayback(track, 'paused');
-    } else if (track.state === 'paused') {
-      playJournalTrack(track);
-    } else if (track.state === 'ended') {
-      track.repeatUntil = null;
-      showJournalCaption(track, 0);
-      startJournalTrack(track);
-    } else if (track.state === 'error') {
-      startJournalTrack(track, track.start);
-    }
+    if (journalTrack?.clip === recording.clip) { toggleJournalTrack(journalTrack); return; }
+    clearJournalPlayback();
+    const cues = JOURNAL_CAPTION_CUES[recording.clip] ?? [[0, recording.caption]];
+    const track = journalTrack = { clip: recording.clip, cues, repeatUntil: null };
+    const seconds = game.journalPositions[recording.clip] ?? 0;
+    text('journal-caption-source', 'journalCaptionSource', t(label), t(title));
+    showJournalCaption(track, journalCueAt(track, seconds));
+    startJournalTrack(track, seconds);
   });
   return listen;
 }
 
+$('journal-transport').addEventListener('click', () => {
+  if (journalTrack) toggleJournalTrack(journalTrack);
+});
 $('journal-repeat').addEventListener('click', () => {
   const track = journalTrack;
   if (!track || track.state === 'loading') return;
@@ -2516,7 +2636,8 @@ $('relay-restart').addEventListener('click', () => {
   const r = game.run;
   if (!canStartBackup(r)) return;
   const position = incidentPosition();
-  if (!r.incidentPreviousCheckpoint && position && (position.phase !== 'answer' || position.seconds > .05)) {
+  if (position && (position.userPaused || !r.incidentPreviousCheckpoint)
+    && (position.phase !== 'answer' || position.seconds > .05)) {
     r.incidentPreviousCheckpoint = position;
   }
   r.incidentCheckpoint = null;
@@ -2798,6 +2919,7 @@ $('language').addEventListener('click', () => {
 renderLanguage();
 function rememberListeningPositions() {
   rememberIncident();
+  rememberJournalTrack();
   if (endingScene?.replay) rememberArchive(endingScene);
 }
 window.addEventListener('pagehide', rememberListeningPositions);

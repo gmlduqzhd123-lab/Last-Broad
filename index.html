@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=29">
-  <script defer src="./school-copy.js?v=29"></script>
-  <script defer src="./school.js?v=29"></script>
+  <link rel="stylesheet" href="./school.css?v=30">
+  <script defer src="./school-copy.js?v=30"></script>
+  <script defer src="./school.js?v=30"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -122,7 +122,9 @@
               <div class="relay-voice-bottom">
                 <p class="relay-mic" id="relay-mic"></p>
                 <button class="utility" id="relay-restart" type="button" data-t="relayRestart" hidden>대사 처음부터</button>
-                <button class="utility" id="relay-previous" type="button" data-t="relayPrevious" hidden>이전 위치로</button>
+                <button class="utility" id="relay-previous" type="button" hidden>
+                  <span data-t="relayPrevious">이전 위치로</span><small id="relay-previous-position"></small>
+                </button>
               </div>
               <div class="relay-controls">
                 <div class="relay-replay" id="relay-replay-slot"></div>
@@ -152,6 +154,7 @@
             <p id="scene-line" role="status"></p>
             <p id="relay-jiu" data-t="relayJiu" hidden>지우 “새 문제는 12:39까지야. 방송은 내가 맡을게.”</p>
           </div>
+          <button class="utility" id="handoff-skip" type="button" data-t="handoffSkip" aria-describedby="scene-line" hidden>안내 건너뛰기</button>
           <p id="handoff-student" class="pre-broadcast-line" data-t="handoffStudent" role="status" hidden></p>
           <p id="fast-wait-summary" class="pre-broadcast-line" data-t="fastWaitSummary" role="status" hidden></p>
           <p id="pre-broadcast-line" class="pre-broadcast-line" role="status" hidden></p>
@@ -265,7 +268,7 @@
             <p data-t="endingResumePrompt">저장한 장면의 처음부터 이어볼 수 있어요.</p>
             <button class="primary" id="ending-resume" type="button" data-t="endingResume">이어서 보기</button>
           </div>
-          <p id="ending-caption" role="status"></p>
+          <p id="ending-caption" role="status"><span id="ending-caption-line"></span></p>
           <div id="relay-ending-rooms" hidden></div>
           <ul class="backup-options" id="backup-options" aria-labelledby="ending-caption" hidden></ul>
           <ul class="hold-receipts" id="hold-receipts" hidden>
@@ -393,7 +396,10 @@
     <div class="journal-caption" id="journal-caption" role="group" aria-labelledby="journal-caption-source">
       <p id="journal-caption-source" data-t="journalCaptionTitle">녹음 자막</p>
       <p id="journal-caption-text" role="status" tabindex="0" data-t="journalCaptionPrompt">들을 녹음을 선택하세요.</p>
-      <button class="utility" id="journal-repeat" type="button" data-t="journalRepeatSentence" aria-describedby="journal-caption-text" disabled>이 문장 다시 듣기</button>
+      <div class="journal-caption-actions">
+        <button class="utility" id="journal-transport" type="button" data-t="journalAudioStart" aria-describedby="journal-caption-source" disabled>듣기</button>
+        <button class="utility" id="journal-repeat" type="button" data-t="journalRepeatSentence" aria-describedby="journal-caption-text" disabled>이 문장 다시 듣기</button>
+      </div>
     </div>
     <div class="journal-compare-actions" id="journal-compare-actions">
       <div id="compare-selection-summary" hidden>
@@ -423,6 +429,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v29.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v30.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>
