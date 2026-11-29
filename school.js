@@ -103,13 +103,19 @@ const newRun = () => ({
   assigned: false, handoffPending: false, backup: false, returned: false, briefed: false,
   previewChecked: false, classroomsReady: false, swapBriefPending: false, questionDelivered: false, classroomAnswersReady: false,
   answersClosed: false, checked: false, announcementReady: false,
-  outcome: '', endingCheckpoint: null, incidentCheckpoint: null, archiveCheckpoint: null,
+  outcome: '', endingCheckpoint: null, incidentCheckpoint: null, incidentPreviousCheckpoint: null, archiveCheckpoint: null,
   backupGradePending: false, backupQuestionDelivered: false, message: '', log: [],
 });
 const $ = (id) => document.getElementById(id);
 const clock = (elapsed) => '12:' + (32 + elapsed);
 const actionButton = (id) => document.querySelector(`[data-action="${id}"]`);
 const primaryAction = () => document.querySelector('[data-primary="true"]');
+
+function readIncidentCheckpoint(position) {
+  return INCIDENT_BEATS.some((beat) => beat.phase === position?.phase)
+    && Number.isFinite(position.seconds) && position.seconds >= 0 && position.seconds <= 30
+    ? { phase: position.phase, seconds: position.seconds } : null;
+}
 
 function load() {
   const fresh = {
@@ -137,11 +143,9 @@ function load() {
     fresh.run.endingCheckpoint = ENDING_BEATS[run.outcome]?.includes(checkpoint?.beat)
       && Number.isInteger(checkpoint.minute) && checkpoint.minute >= CUE_TIME + 1 && checkpoint.minute <= LIMIT
       ? { beat: checkpoint.beat, minute: checkpoint.minute } : null;
-    const incident = run.incidentCheckpoint;
-    fresh.run.incidentCheckpoint = run.elapsed === CUE_TIME && run.leaked && !run.assigned && !run.outcome
-      && INCIDENT_BEATS.some((beat) => beat.phase === incident?.phase)
-      && Number.isFinite(incident.seconds) && incident.seconds >= 0 && incident.seconds <= 30
-      ? { phase: incident.phase, seconds: incident.seconds } : null;
+    const atLeak = run.elapsed === CUE_TIME && run.leaked && !run.assigned && !run.outcome;
+    fresh.run.incidentCheckpoint = atLeak ? readIncidentCheckpoint(run.incidentCheckpoint) : null;
+    fresh.run.incidentPreviousCheckpoint = atLeak ? readIncidentCheckpoint(run.incidentPreviousCheckpoint) : null;
     fresh.run.archiveCheckpoint = null;
     const archive = run.archiveCheckpoint;
     if (WINNER_AUDIO[run.outcome] && WINNER_BEATS.includes(archive?.beat)) {
@@ -202,7 +206,7 @@ let incidentScene;
 let restoringIncidentRun;
 let incidentRestoreFailed = false;
 let handoffTimer;
-let journalAudio;
+let journalTrack;
 let journalExitFocus;
 let journalOpener;
 let journalHadProof;
@@ -317,7 +321,7 @@ function toggleSound() {
   game.sound = !game.sound;
   save();
   renderSound();
-  if (manualRecording) return;
+  if (manualRecording || journalTrack) return;
   if (incidentScene) {
     const scene = incidentScene;
     const player = scene.player;
@@ -437,10 +441,14 @@ function scheduleIncidentBeat(scene, advance, delay) {
   }, delay);
 }
 
+function incidentPosition() {
+  if (!incidentScene) return game.run.incidentCheckpoint;
+  return { phase: incidentScene.phase, seconds: incidentScene.player?.currentTime || 0 };
+}
+
 function rememberIncident() {
-  const scene = incidentScene;
-  if (!scene || !canStartBackup(game.run)) return;
-  game.run.incidentCheckpoint = { phase: scene.phase, seconds: scene.player?.currentTime || 0 };
+  if (!incidentScene || !canStartBackup(game.run)) return;
+  game.run.incidentCheckpoint = incidentPosition();
   save();
 }
 
@@ -874,6 +882,8 @@ function archivePosition(track) {
   };
 }
 
+const archiveScorePublished = (scene) => scene.beat === 'winnerReaction' || archivePosition(scene.tracks.announce).ended;
+
 function rememberArchive(scene, open = true) {
   const positions = {};
   for (const beat of WINNER_BEATS) {
@@ -890,7 +900,7 @@ function pauseArchive(scene) {
   stopAudio();
 }
 
-function archiveTime(seconds) {
+function playbackTime(seconds) {
   const time = Math.floor(seconds);
   return Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0');
 }
@@ -898,8 +908,8 @@ function archiveTime(seconds) {
 function renderArchiveTime(scene) {
   const position = archivePosition(scene.tracks[scene.beat]);
   const total = Math.floor(position.duration);
-  const elapsed = archiveTime(position.ended && total ? total : position.seconds);
-  const value = total ? elapsed + ' / ' + archiveTime(total) : elapsed;
+  const elapsed = playbackTime(position.ended && total ? total : position.seconds);
+  const value = total ? elapsed + ' / ' + playbackTime(total) : elapsed;
   const counter = $('archive-position');
   if (counter.textContent !== value) counter.textContent = value;
   const label = t('archivePlaybackTime', value);
@@ -911,21 +921,25 @@ function renderArchivePlayback(scene) {
   const player = track?.player;
   const position = archivePosition(track);
   const button = $('replay-scene-audio');
+  const restart = $('replay-scene-restart');
   const startKey = scene.beat === 'announce' ? 'archivePlayAnnouncement' : 'archivePlayReactions';
   let state = 'ready';
   let label = startKey;
   if (track?.loading) { state = 'loading'; label = 'archiveAudioLoading'; }
   else if (track?.failed) { state = 'error'; label = 'archiveRetry'; }
-  else if (position.ended) { state = 'ended'; label = 'archiveRestart'; }
+  else if (position.ended) { state = 'ended'; label = 'archiveFinished'; }
   else if (player && !player.paused) { state = 'playing'; label = 'archivePause'; }
   else if (position.seconds > 0) { state = 'paused'; label = 'archiveResume'; }
+  const focusRestart = state === 'ended' && document.activeElement === button;
   button.dataset.playback = state;
-  button.disabled = state === 'loading';
+  button.disabled = state === 'loading' || state === 'ended';
   text(button.id, label);
-  $('replay-scene-restart').hidden = state !== 'paused' && state !== 'playing' && !(state === 'error' && position.seconds > 0);
+  restart.disabled = state === 'ready' || state === 'loading';
+  if (focusRestart) restart.focus({ preventScroll: true });
   text('budget', state === 'playing' ? 'replayRecording' : state === 'paused' ? 'archivePausedClock' : 'archiveIdleClock');
   text('ending-category', state === 'playing' ? 'replayAnnouncementCue' : state === 'paused' ? 'archivePausedCue' : 'archiveIdleCue');
   renderArchiveTime(scene);
+  renderRelayScore(archiveScorePublished(scene), true);
 }
 
 async function playArchiveAudio(scene, automatic = false) {
@@ -1109,6 +1123,7 @@ function step(message, apply = null, outcome = '', minutes = 1) {
   monitorSelection = null;
   stopAudio();
   r.incidentCheckpoint = null;
+  r.incidentPreviousCheckpoint = null;
   if (apply) apply(r);
   const endMinute = r.elapsed + minutes;
   for (let minute = r.elapsed + 1; minute < endMinute; minute += 1) {
@@ -1635,8 +1650,9 @@ function renderIncidentCaptions(checkpoint) {
     ready: ['relayFeedReady', 'relayStudent', 'relayStudentLine'],
   }[phase];
   $('relay-feed').dataset.phase = phase;
-  text('relay-feed-label', checkpoint ? 'relayFeedResume' : incidentScene?.paused ? 'relayFeedPaused'
-    : incidentScene?.replay && audio ? 'relayFeedReplay' : status);
+  const position = checkpoint || (incidentScene?.paused ? incidentPosition() : null);
+  if (position) text('relay-feed-label', 'relayFeedResumeAt', t(speaker), playbackTime(position.seconds));
+  else text('relay-feed-label', incidentScene?.replay && audio ? 'relayFeedReplay' : status);
   text('relay-speaker', speaker);
   if ($('scene-line').textContent !== t(caption)) text('scene-line', caption);
   $('relay-jiu').hidden = phase !== 'ready';
@@ -1654,13 +1670,15 @@ function renderRelayScreen(live) {
   const screen = $('relay-screen');
   if (screen.parentElement !== slot) slot.append(screen);
   $('announcement-scores').hidden = !prep;
-  const scores = $('relay-public-score');
-  scores.hidden = !finale;
-  if (!finale) return;
-  scores.dataset.published = String(Boolean(live.published));
-  const label = endingScene.replay ? (live.published ? 'replayScorePublished' : 'replayScoreBefore')
-    : live.published ? 'publicScoreLabel' : 'relayScorePending';
-  const value = scoreLine(live.published ? r.outcome : '');
+  $('relay-public-score').hidden = !finale;
+  if (finale) renderRelayScore(endingScene.replay ? archiveScorePublished(endingScene) : Boolean(live.published), endingScene.replay);
+}
+
+function renderRelayScore(published, replay) {
+  $('relay-public-score').dataset.published = String(published);
+  const label = replay ? (published ? 'replayScorePublished' : 'replayScoreBefore')
+    : published ? 'publicScoreLabel' : 'relayScorePending';
+  const value = scoreLine(published ? game.run.outcome : '');
   if ($('relay-score-label').textContent !== t(label)) text('relay-score-label', label);
   if ($('relay-score-value').textContent !== value) $('relay-score-value').textContent = value;
 }
@@ -1692,6 +1710,11 @@ function renderScene(live = liveEndingView()) {
   const showOrigin = monitorSelection === 'future' && Boolean(game.previous);
   $('scene').dataset.room = r.room;
   text('place', r.room);
+  const heading = live?.title ?? (r.outcome ? 'sceneAfterShow' : relay ? 'title'
+    : r.leaked ? r.assigned ? 'sceneBackup' : 'sceneAfterLeak'
+      : r.elapsed >= CUE_TIME ? 'sceneFinalLive'
+        : r.room === 'hall' ? 'sceneHallStandby' : 'sceneStudioStandby');
+  text('game-title', heading);
   const published = !live || live.published;
   $('scoreboard').textContent = scoreLine(published || replay ? r.outcome : '');
   $('public-score-pending').hidden = !r.checked || Boolean(r.outcome && (published || replay));
@@ -1757,7 +1780,9 @@ function renderScene(live = liveEndingView()) {
     monitor.querySelector('.play-symbol').textContent = relayPlaying ? 'Ⅱ' : '▶';
   }
   $('relay-restart').hidden = !relay || !(incidentScene || checkpoint);
+  $('relay-previous').hidden = !relay || !r.incidentPreviousCheckpoint;
   if (openingRecord) $('monitor').setAttribute('aria-describedby', 'opening-record-copy');
+  else if (pausedDialogue) $('monitor').setAttribute('aria-describedby', 'relay-feed-label');
   else $('monitor').removeAttribute('aria-describedby');
   $('monitor').disabled = Boolean(live || r.swapBriefPending || r.handoffPending || restoring);
   $('replay-incident').hidden = Boolean(live || r.outcome !== 'backup');
@@ -1863,7 +1888,7 @@ function renderEnding(live) {
   $('archive-tabs').hidden = !replay;
   $('archive-position').hidden = !replay;
   $('replay-scene-audio').hidden = !replay;
-  if (!replay) $('replay-scene-restart').hidden = true;
+  $('replay-scene-restart').hidden = !replay;
   if (replay) {
     for (const button of $('archive-tabs').querySelectorAll('[data-archive-beat]')) {
       button.setAttribute('aria-pressed', String(button.dataset.archiveBeat === endingScene.beat));
@@ -1939,7 +1964,15 @@ function renderBackupRoute() {
   if (route.parentElement !== home) home.append(route);
   route.hidden = Boolean(r.outcome || r.queued || (!r.assigned && activeGoal() !== 'backup'));
   if (route.hidden) return;
-  const next = r.elapsed < CUE_TIME || canStartBackup(r) ? 'backupRouteHandoff'
+  if (r.elapsed < CUE_TIME) {
+    const action = primaryAction()?.dataset.action;
+    const now = action === 'mute' ? 'backupRouteMute' : action === 'waitUntilLeak' ? 'backupRouteFastWait'
+      : r.room === 'hall' ? 'backupRouteHallWait' : 'backupRouteStudioWait';
+    const line = t('backupRouteBefore', t(now));
+    if (route.textContent !== line) route.textContent = line;
+    return;
+  }
+  const next = canStartBackup(r) ? r.room === 'hall' ? 'backupRouteHallHandoff' : 'backupRouteHandoff'
     : r.handoffPending ? 'backupRouteNotice'
     : r.assigned && !r.backup && r.elapsed === CUE_TIME + 1 ? 'backupRouteEnvelope'
     : r.backup && !r.returned && r.elapsed <= CUE_TIME + 2 ? 'backupRouteReturn'
@@ -1974,7 +2007,6 @@ function renderClock(minute, live, classrooms) {
   } else if (canStartBackup(r) || r.assigned) {
     text('budget', 'backupDeadlineClock', t(remaining === 1 ? 'one' : 'actionCount', remaining));
   } else text('budget', remaining === 1 ? 'budgetOne' : 'budget', remaining);
-  renderBackupRoute();
 }
 
 function restoreMobileControls() {
@@ -2094,6 +2126,7 @@ function render() {
   renderAnnouncementCheck();
   renderChoices();
   renderPreventionPlan();
+  renderBackupRoute();
   renderEnding(live);
   renderMobileControls(focused);
   if (!wasRelay && document.body.dataset.relay === 'true') revealPanel($('scene'));
@@ -2110,29 +2143,141 @@ function leakRecordingCopy() {
   return { title: 'leakClue', shortTitle: 'compareLeak', fact: 'leakFact' };
 }
 
+function showJournalCaption(track, cue) {
+  track.cue = cue;
+  text('journal-caption-text', track.cues[cue][1]);
+  $('journal-caption-text').scrollTop = 0;
+}
+
+function setJournalPlayback(track, state) {
+  track.state = state;
+  const labels = { loading: 'journalAudioLoading', playing: 'journalAudioPause', paused: 'journalAudioResume', error: 'journalAudioRetry' };
+  const label = t(labels[state] ?? track.label);
+  const { button } = track;
+  button.textContent = label;
+  button.setAttribute('aria-label', label + ' · ' + t(track.title));
+  if (state === 'ready') delete button.dataset.recordingState;
+  else button.dataset.recordingState = state;
+  button.setAttribute('aria-disabled', String(state === 'loading'));
+  if (journalTrack === track) $('journal-repeat').disabled = state === 'loading';
+}
+
+function clearJournalPlayback() {
+  const track = journalTrack;
+  journalTrack = null;
+  if (track) {
+    if (audio === track.player) stopAudio(true);
+    if (track.source) URL.revokeObjectURL(track.source);
+    setJournalPlayback(track, 'ready');
+  }
+  $('journal-repeat').disabled = true;
+}
+
+function playJournalTrack(track) {
+  const { player } = track;
+  if (audio !== player) stopAudio(true);
+  audio = player;
+  setJournalPlayback(track, 'loading');
+  player.play().catch((error) => {
+    if (journalTrack !== track || track.player !== player || audio !== player) return;
+    setJournalPlayback(track, error.name === 'NotAllowedError' && player.currentTime > 0 ? 'paused' : 'error');
+  });
+}
+
+async function startJournalTrack(track, seconds = 0) {
+  if (audio === track.player) stopAudio(true);
+  if (track.source) URL.revokeObjectURL(track.source);
+  track.player = null;
+  track.source = null;
+  track.start = seconds;
+  setJournalPlayback(track, 'loading');
+  let prepared;
+  try {
+    if (seconds > 0) prepared = await loadRecordingAt(track.clip, seconds);
+  } catch {
+    if (journalTrack === track) setJournalPlayback(track, 'error');
+    return;
+  }
+  if (journalTrack !== track || !$('journal').open) {
+    if (prepared) URL.revokeObjectURL(prepared.source);
+    return;
+  }
+  const player = track.player = prepared?.player ?? new Audio(audioSource(track.clip));
+  track.source = prepared?.source;
+  const isCurrent = () => journalTrack === track && track.player === player && $('journal').open;
+  const syncCaption = () => {
+    if (!isCurrent() || player.paused || player.seeking) return;
+    if (track.repeatUntil !== null) {
+      if (player.currentTime >= track.repeatUntil) {
+        track.repeatUntil = null;
+        player.pause();
+      }
+      return;
+    }
+    const cue = track.cues.findLastIndex(([start]) => player.currentTime >= start);
+    if (cue !== track.cue) showJournalCaption(track, cue);
+  };
+  let frame;
+  const watchSentence = () => {
+    syncCaption();
+    if (isCurrent() && !player.paused && track.repeatUntil !== null) frame = requestAnimationFrame(watchSentence);
+  };
+  player.addEventListener('timeupdate', syncCaption);
+  player.addEventListener('playing', () => {
+    if (!isCurrent()) return;
+    setJournalPlayback(track, 'playing');
+    syncCaption();
+    cancelAnimationFrame(frame);
+    if (track.repeatUntil !== null) frame = requestAnimationFrame(watchSentence);
+  });
+  player.addEventListener('pause', () => {
+    if (isCurrent() && player.paused && !player.ended && track.state === 'playing') setJournalPlayback(track, 'paused');
+  });
+  player.addEventListener('ended', () => {
+    if (isCurrent()) setJournalPlayback(track, 'ended');
+  });
+  player.addEventListener('error', () => {
+    if (isCurrent()) setJournalPlayback(track, 'error');
+  });
+  playJournalTrack(track);
+}
+
 function cluePlayback(recording, title, label) {
   const listen = node('button', t(label), 'utility');
   listen.type = 'button';
   listen.setAttribute('aria-label', t(label) + ' · ' + t(title));
   listen.setAttribute('aria-controls', 'journal-caption');
   listen.addEventListener('click', () => {
-    if (stopRecording(listen, true)) return;
-    text('journal-caption-source', 'journalCaptionSource', t(label), t(title));
-    const cues = JOURNAL_CAPTION_CUES[recording.clip];
-    text('journal-caption-text', cues?.[0][1] ?? recording.caption);
-    $('journal-caption-text').scrollTop = 0;
-    const player = journalAudio = playAudio(recording.clip, true, null, { button: listen, keepIncident: true });
-    if (player && cues) player.addEventListener('timeupdate', () => {
-      if (audio !== player || journalAudio !== player || !$('journal').open) return;
-      const [, caption] = cues.findLast(([seconds]) => player.currentTime >= seconds);
-      if ($('journal-caption-text').textContent !== t(caption)) {
-        text('journal-caption-text', caption);
-        $('journal-caption-text').scrollTop = 0;
-      }
-    });
+    let track = journalTrack;
+    if (track?.button !== listen) {
+      clearJournalPlayback();
+      const cues = JOURNAL_CAPTION_CUES[recording.clip] ?? [[0, recording.caption]];
+      track = journalTrack = { button: listen, title, label, clip: recording.clip, cues, repeatUntil: null };
+      text('journal-caption-source', 'journalCaptionSource', t(label), t(title));
+      showJournalCaption(track, 0);
+      startJournalTrack(track);
+    } else if (track.state === 'playing') {
+      track.player.pause();
+      setJournalPlayback(track, 'paused');
+    } else if (track.state === 'paused') {
+      playJournalTrack(track);
+    } else if (track.state === 'ended') {
+      track.repeatUntil = null;
+      showJournalCaption(track, 0);
+      startJournalTrack(track);
+    } else if (track.state === 'error') {
+      startJournalTrack(track, track.start);
+    }
   });
   return listen;
 }
+
+$('journal-repeat').addEventListener('click', () => {
+  const track = journalTrack;
+  if (!track || track.state === 'loading') return;
+  track.repeatUntil = track.cues[track.cue + 1]?.[0] ?? null;
+  startJournalTrack(track, track.cues[track.cue][0]);
+});
 
 function renderJournal() {
   const leak = leakRecordingCopy();
@@ -2265,6 +2410,7 @@ function renderComparison() {
   text('compare-feedback', feedback);
 }
 function openJournal() {
+  clearJournalPlayback();
   if (!pauseIncident()) stopAudio();
   text('journal-caption-source', 'journalCaptionTitle');
   text('journal-caption-text', 'journalCaptionPrompt');
@@ -2313,7 +2459,7 @@ $('connect').addEventListener('click', () => {
   game.proofMicOff = game.run.leaked ? game.run.leakMicOff : !game.run.mic;
   if (!game.run.outcome) record('logProof');
   comparisonFeedback = '';
-  if (audio === journalAudio) stopAudio(true);
+  clearJournalPlayback();
   save();
   render();
   renderJournal();
@@ -2335,8 +2481,7 @@ $('journal-continue')?.addEventListener('click', () => {
 $('journal-rewind')?.addEventListener('click', () => rewind('logMicCheckRewind'));
 $('journal').addEventListener('close', () => {
   if ($('journal').open) return;
-  if (audio === journalAudio) stopAudio(true);
-  journalAudio = null;
+  clearJournalPlayback();
   resumeIncident();
   if (!endingScene) {
     const swap = !journalHadProof && known('proof') ? actionButton('swap') : null;
@@ -2368,10 +2513,26 @@ function playMonitor() {
 }
 $('monitor').addEventListener('click', playMonitor);
 $('relay-restart').addEventListener('click', () => {
-  if (!canStartBackup(game.run)) return;
-  game.run.incidentCheckpoint = null;
+  const r = game.run;
+  if (!canStartBackup(r)) return;
+  const position = incidentPosition();
+  if (!r.incidentPreviousCheckpoint && position && (position.phase !== 'answer' || position.seconds > .05)) {
+    r.incidentPreviousCheckpoint = position;
+  }
+  r.incidentCheckpoint = null;
   save();
   playIncident(true);
+});
+$('relay-previous').addEventListener('click', () => {
+  const r = game.run;
+  if (!canStartBackup(r) || !r.incidentPreviousCheckpoint) return;
+  stopAudio();
+  r.incidentCheckpoint = r.incidentPreviousCheckpoint;
+  r.incidentPreviousCheckpoint = null;
+  incidentRestoreFailed = false;
+  save();
+  updateIncidentScene();
+  $('monitor').focus({ preventScroll: true });
 });
 $('replay-incident').addEventListener('click', ({ currentTarget: button }) => {
   if (stopRecording(button)) return;

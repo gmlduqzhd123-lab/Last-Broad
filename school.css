@@ -135,7 +135,8 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
 .relay-answer em { color: var(--red); font-style: normal; }
 .relay-mic { color: var(--muted); font-size: .8rem; }
 .relay-voice-bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
-#relay-restart { padding: 4px 7px; font-size: .78rem; line-height: 1.2; }
+:is(#relay-restart, #relay-previous) { padding: 4px 7px; font-size: .78rem; line-height: 1.2; }
+#relay-previous { color: var(--mint); }
 .relay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 3px; }
 .relay-controls .listen { width: max-content; color: var(--paper); }
 .relay-compare.listen { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -329,6 +330,9 @@ button[data-action="askEnvelope"] { grid-column: 1 / -1; }
 .ending-next { margin-top: 8px; color: var(--muted); font-size: .88rem; white-space: pre-line; }
 .end-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 #ending-actions:not(:has(button:not([hidden]))) { display: none; }
+#ending[data-replay="true"] #ending-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#ending[data-replay="true"] #ending-actions > button { min-width: 0; min-height: 46px; }
+body:has(#ending[data-replay="true"]:not([hidden])) :is(#scene, #answer-cards) { display: none; }
 .ending-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block: 4px 10px; }
 .ending-resume p { color: var(--muted); font-size: .88rem; }
 dialog { width: min(660px, calc(100% - 20px)); max-height: calc(100dvh - 20px); padding: 0; border: 1px solid #677b83; border-radius: 12px; background: #1b2831; color: var(--paper); box-shadow: 0 16px 60px #05090be6; }
@@ -343,11 +347,13 @@ dialog::backdrop { background: #080e17bb; }
 #journal[open] { display: flex; flex-direction: column; overflow: hidden; }
 #journal .dialog-body { min-height: 0; overflow-y: auto; }
 .journal-caption {
-  display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3px; flex: 0 0 4.5rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 8px; row-gap: 3px; flex: 0 0 4.5rem;
   min-height: 0; height: 4.5rem; overflow: hidden; padding: 6px 14px; border-top: 1px solid var(--line); background: #242c3d;
 }
-#journal-caption-source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mint); font-size: .78rem; font-weight: 700; }
-#journal-caption-text { overflow: auto; overscroll-behavior: contain; white-space: pre-line; color: var(--paper); font-size: .85rem; line-height: 1.36; }
+#journal-caption-source { grid-area: 1 / 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mint); font-size: .78rem; font-weight: 700; }
+#journal-caption-text { grid-area: 2 / 1; overflow: auto; overscroll-behavior: contain; white-space: pre-line; color: var(--paper); font-size: .85rem; line-height: 1.36; }
+#journal-repeat { grid-area: 1 / 2 / span 2; align-self: center; font-size: .8rem; }
 .journal-compare-actions {
   display: flex; flex-shrink: 0; justify-content: space-between; align-items: center; gap: 8px;
   padding: 8px 14px; border-top: 1px solid var(--line); background: var(--deep);
@@ -462,6 +468,7 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   .relay-feed { grid-area: feed; font-size: .7rem; }
   .relay-answer { grid-area: answer; font-size: clamp(1.42rem, 5.4vw, 2.35rem); }
   .relay-voice-bottom { grid-area: mic; }
+  .relay-voice-bottom:has(#relay-previous:not([hidden])) .relay-mic { flex-basis: 100%; }
   .relay-mic { font-size: .68rem; }
   .relay-controls { display: grid; grid-area: replay; margin: 0; }
   .relay-controls .listen { display: flex; width: 100%; padding: 4px 6px; font-size: .75rem; line-height: 1.28; word-break: keep-all; }
@@ -481,9 +488,8 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   #ending[data-replay="true"] #ending-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #ending[data-replay="true"] .archive-tabs { width: 100%; }
   #ending[data-replay="true"] #relay-ending-rooms .relay-rooms { height: clamp(72px, 15dvh, 128px); }
-  #ending[data-replay="true"] #ending-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #ending[data-replay="true"] #ending-actions > button { min-width: 0; padding: 5px 6px; font-size: .88rem; line-height: 1.2; }
-  #ending[data-replay="true"] #ending-actions:has(#replay-scene-restart:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #ending[data-replay="true"] #ending-actions > button { padding: 5px 6px; font-size: .88rem; line-height: 1.2; overflow-wrap: anywhere; }
+  #journal-repeat { max-width: 83px; padding: 4px 7px; line-height: 1.2; word-break: keep-all; }
   .scene { min-height: 125px; }
   .scene-inner { padding: 9px 10px; }
   #game-title { font-size: clamp(1.32rem, 5vw, 1.8rem); margin-block: 2px 4px; }
