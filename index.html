@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=24">
-  <script defer src="./school-copy.js?v=24"></script>
-  <script defer src="./school.js?v=24"></script>
+  <link rel="stylesheet" href="./school.css?v=25">
+  <script defer src="./school-copy.js?v=25"></script>
+  <script defer src="./school.js?v=25"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -80,6 +80,7 @@
         <button class="utility" id="goal-held" data-goal="held" type="button" aria-pressed="false"></button>
       </div>
       <p id="goal-tip" role="status"></p>
+      <div class="rewind-queue-action" id="rewind-queue-action"></div>
     </section>
 
     <div class="play-grid">
@@ -248,6 +249,7 @@
             <li id="winner-room"><strong id="winner-room-title"></strong><p id="winner-room-line"></p></li>
             <li id="other-room"><strong id="other-room-title"></strong><p id="other-room-line"></p></li>
           </ul>
+          <p class="reaction-speaker" id="reaction-speaker" role="status"></p>
           <p id="ending-story"></p>
           <p class="ending-next" id="ending-next"></p>
           <div id="ending-routes-panel" hidden>
@@ -257,8 +259,9 @@
           <div class="end-actions" id="ending-actions">
             <button class="primary" id="rewind" type="button" data-t="rewind">12:32로 되감기</button>
             <button class="utility" id="end-replay" type="button" data-t="replayEnding">결말 음성 듣기</button>
-            <button class="utility" id="ending-skip" type="button" data-t="endingSkip" hidden>결과 바로 보기</button>
+            <button class="utility" id="replay-scene-audio" type="button" hidden>발표 듣기</button>
             <button class="utility" id="replay-return" type="button" data-t="replayReturn" hidden>결말로 돌아가기</button>
+            <button class="utility" id="ending-skip" type="button" data-t="endingSkip" hidden>결과 바로 보기</button>
             <button class="primary" id="backup-confirm" type="button" data-t="backupConfirm" aria-describedby="ending-caption" hidden>문제 확인 · 두 교실 풀이 보기</button>
           </div>
         </section>
@@ -384,6 +387,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v24.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v25.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>

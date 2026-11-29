@@ -67,6 +67,8 @@ body[data-urgent="true"] #clock { color: var(--red); }
 .track .remaining { background: #c8905a; }
 .track .deadline { background: #f2917b; }
 .loop-goals { margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.rewind-queue-action:not(:empty) { margin-top: 8px; }
+.rewind-queue-action .action { width: 100%; }
 .goals-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 10px; margin-bottom: 6px; }
 .goals-header h2 { font-size: 1rem; }
 #goal-recommended { color: var(--gold); font-size: .82rem; }
@@ -133,6 +135,7 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
 }
 .relay-blue { color: #d4e8ff; background: #192c4bf2; }
 .relay-yellow { color: #fff1c3; background: #523a22f2; }
+.relay-rooms[data-speaker="blue"] .relay-blue, .relay-rooms[data-speaker="yellow"] .relay-yellow { box-shadow: 0 0 0 2px currentColor; }
 #relay-ending-rooms .relay-rooms { height: clamp(106px, 21dvh, 170px); margin-block: 6px; }
 #relay-prep-rooms .relay-rooms { height: clamp(95px, 17dvh, 160px); }
 .relay-score {
@@ -279,7 +282,10 @@ button[data-action="askEnvelope"] { grid-column: 1 / -1; }
 .winner-reactions li { padding: 8px; border: 1px solid #566c69; border-radius: 6px; background: var(--deep); font-size: .85rem; }
 .winner-reactions li[data-team="blue"] strong { color: #a6d8f5; }
 .winner-reactions li[data-team="yellow"] strong { color: var(--gold); }
+.winner-reactions li[data-team="blue"][data-speaking] { outline: 2px solid #a6d8f5; outline-offset: -2px; background: #25374d; }
+.winner-reactions li[data-team="yellow"][data-speaking] { outline: 2px solid var(--gold); outline-offset: -2px; background: #44352a; }
 .winner-reactions p { margin-top: 3px; line-height: 1.4; }
+.reaction-speaker { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ending h2 { margin: 4px 0 8px; font-size: clamp(1.45rem, 3vw, 2.3rem); letter-spacing: -.04em; }
 .ending-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; }
 .ending-heading:has(:is(#ending-epilogue, #replay-announcement):not([hidden])) { gap: 4px 10px; margin-bottom: 8px; }
@@ -430,7 +436,9 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   #relay-ending-rooms .relay-rooms { height: clamp(80px, 17dvh, 138px); }
   #relay-prep-rooms .relay-rooms { height: clamp(74px, 16dvh, 126px); }
   body[data-winner-relay="true"] #ending-skip { width: 100%; }
-  #ending[data-replay="true"] #ending-actions :is(#ending-skip, #replay-return) { flex: 1 1 120px; min-width: 0; width: auto; padding-inline: 6px; }
+  #ending[data-replay="true"] #ending-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #ending[data-replay="true"] #ending-actions > button { min-width: 0; padding: 5px 6px; font-size: .88rem; line-height: 1.2; }
+  #ending[data-replay="true"] #ending-skip { grid-column: 1 / -1; }
   .scene { min-height: 125px; }
   .scene-inner { padding: 9px 10px; }
   #game-title { font-size: clamp(1.32rem, 5vw, 1.8rem); margin-block: 2px 4px; }

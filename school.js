@@ -75,9 +75,10 @@ const QUIZ = {
 };
 const TEAMS = ['blue', 'yellow'];
 const WINNER_AUDIO = { clean: 'winnerLive', backup: 'winnerBackup' };
+// These ranges follow the two voices in each classroom reaction recording.
 const WINNER_REACTIONS = {
-  clean: { clip: 'cleanReactions', winner: 'yellow', winningLine: 'cleanYellowReaction', otherLine: 'cleanBlueReaction' },
-  backup: { clip: 'backupReactions', winner: 'blue', winningLine: 'backupBlueReaction', otherLine: 'backupYellowReaction' },
+  clean: { clip: 'cleanReactions', winner: 'yellow', winningLine: 'cleanYellowReaction', otherLine: 'cleanBlueReaction', firstVoice: [.25, 1.34], secondVoice: [2.02, 6.36] },
+  backup: { clip: 'backupReactions', winner: 'blue', winningLine: 'backupBlueReaction', otherLine: 'backupYellowReaction', firstVoice: [.25, 3.01], secondVoice: [3.69, 7.92] },
 };
 const CLASSROOM_BEATS = ['received', 'solving', 'first', 'ready'];
 const CLASSROOM_DELAYS = [1000, 1750, 1400];
@@ -236,9 +237,9 @@ function stopAudio(keepIncident = false) {
   }
 }
 
-function stopRecording(button) {
+function stopRecording(button, keepIncident = false) {
   if (manualRecording?.button !== button) return false;
-  stopAudio();
+  stopAudio(keepIncident);
   return true;
 }
 
@@ -263,8 +264,8 @@ function playAudio(id, explicit = false, after = null, { tailSeconds = 0, button
       if (audio === player) setRecordingStatus('recordingStop');
     }, { once: true });
     player.addEventListener('pause', () => {
-      if (audio === player && !player.ended) stopAudio();
-    }, { once: true });
+      if (audio === player && player.paused && !player.ended) stopAudio(keepIncident && incidentScene?.player !== player);
+    });
   }
   const fail = () => {
     if (audio !== player || (!button && !onError)) return;
@@ -285,10 +286,17 @@ function toggleSound() {
   save();
   renderSound();
   if (manualRecording) return;
-  if (!game.sound) stopAudio();
+  const scene = endingScene;
+  if (!game.sound) {
+    const reactionTime = scene?.reactionPlayback?.player === audio ? audio?.currentTime : undefined;
+    stopAudio();
+    if (reactionTime !== undefined) showReactionSpeakers(scene, null, reactionTime);
+  }
   if (game.run.handoffPending) playHandoffNotice(game.run);
   else if (game.sound && !intro && !$('epilogue').open) {
-    if (game.run.swapBriefPending) playSwapBrief();
+    if (scene?.replay) playArchiveSceneAudio(scene);
+    else if (scene?.beat === 'winnerReaction') playClassroomReactions(scene);
+    else if (game.run.swapBriefPending) playSwapBrief();
     else if (awaitingQuestion(game.run)) playQuestion();
     else if (endingScene?.beat === 'question') playAudio('backup');
   }
@@ -369,6 +377,57 @@ function startAnnouncementSignals(run) {
   }, 780);
 }
 
+function scheduleIncidentBeat(scene, advance, delay) {
+  clearTimeout(scene.timer);
+  scene.next = advance;
+  scene.deadline = performance.now() + delay;
+  scene.timer = setTimeout(() => {
+    if (incidentScene === scene && !scene.paused) advance();
+  }, delay);
+}
+
+function pauseIncident() {
+  const scene = incidentScene;
+  if (!scene || !canStartBackup(game.run)) return false;
+  if (scene.paused) return true;
+  scene.paused = true;
+  scene.remaining = Math.max(0, scene.deadline - performance.now());
+  clearTimeout(scene.timer);
+  if (scene.player && audio === scene.player) {
+    scene.recording = manualRecording;
+    audio = null;
+    scene.player.pause();
+    clearRecordingStatus();
+  }
+  updateIncidentScene();
+  return true;
+}
+
+function resumeIncident() {
+  const scene = incidentScene;
+  if (!scene?.paused || $('journal').open || otherActions.open || investigationConfirm.open) return;
+  scene.paused = false;
+  if (!canStartBackup(game.run)) { stopAudio(); return; }
+  const { player, recording } = scene;
+  scene.recording = null;
+  if (player?.ended) { scene.advance(); return; }
+  if (player?.error) { scene.read(); return; }
+  if (player) {
+    audio = player;
+    manualRecording = recording;
+    if (manualRecording) setRecordingStatus('recordingLoading');
+    player.play().then(() => {
+      if (audio === player && manualRecording) setRecordingStatus('recordingStop');
+    }).catch(() => {
+      if (incidentScene !== scene || audio !== player) return;
+      stopAudio(true);
+      scene.read();
+    });
+  }
+  scheduleIncidentBeat(scene, scene.next, scene.remaining);
+  updateIncidentScene();
+}
+
 function playIncident(explicit = false, button = null) {
   stopAudio();
   const scene = { phase: 'answer', replay: explicit, timer: 0 };
@@ -387,24 +446,25 @@ function playIncident(explicit = false, button = null) {
     const advance = () => playBeat(index + 1);
     const read = () => {
       if (incidentScene !== scene) return;
-      clearTimeout(scene.timer);
+      scene.player = null;
       if (!canStartBackup(game.run)) { stopAudio(); return; }
       show();
-      scene.timer = setTimeout(advance, beat.readTime);
+      scheduleIncidentBeat(scene, advance, beat.readTime);
     };
-    const player = playAudio(beat.clip, explicit, advance, { button, onError: read, keepIncident: true });
+    scene.advance = advance;
+    scene.read = read;
+    const player = scene.player = playAudio(beat.clip, explicit, advance, { button, onError: read, keepIncident: true });
     if (!player) { read(); return; }
-    scene.timer = setTimeout(() => {
-      if (incidentScene !== scene || audio !== player) return;
+    scheduleIncidentBeat(scene, () => {
+      if (audio !== player) return;
       stopAudio(true);
       read();
     }, 3800);
     player.addEventListener('playing', () => {
       if (incidentScene !== scene || audio !== player) return;
-      clearTimeout(scene.timer);
       show();
       const maxPlayback = Number.isFinite(player.duration) ? (player.duration + 2) * 1000 : 12000;
-      scene.timer = setTimeout(advance, maxPlayback);
+      scheduleIncidentBeat(scene, advance, maxPlayback);
     }, { once: true });
   }
   playBeat(0);
@@ -628,10 +688,57 @@ function showHoldAnswer(scene) {
   playEndingBeat(scene, 'holdAnswer', game.sound ? 10800 : 4300, () => finishEndingScene(false));
 }
 
+function renderReactionSpeaker(team) {
+  $('relay-rooms').dataset.speaker = team;
+  for (const id of ['winner-room', 'other-room']) {
+    const room = $(id);
+    room.toggleAttribute('data-speaking', Boolean(team && room.dataset.team === team));
+  }
+  const label = team ? t('reactionSpeaking', t(team === 'blue' ? 'classroomBlue' : 'classroomYellow')) : '';
+  if ($('reaction-speaker').textContent !== label) $('reaction-speaker').textContent = label;
+}
+
+function showReactionSpeakers(scene, player, offset = 0) {
+  const { winner, firstVoice, secondVoice } = WINNER_REACTIONS[scene.kind];
+  const other = winner === 'blue' ? 'yellow' : 'blue';
+  const playback = { player, started: performance.now() - offset * 1000 };
+  scene.reactionPlayback = playback;
+  const setSpeaker = (team) => {
+    if (scene.speaker === team) return;
+    scene.speaker = team;
+    renderReactionSpeaker(team);
+  };
+  setSpeaker('');
+  function update(now) {
+    if (endingScene !== scene || scene.reactionPlayback !== playback) return;
+    if (player && (audio !== player || player.ended)) { setSpeaker(''); return; }
+    const seconds = player ? player.currentTime : (now - playback.started) / 1000;
+    const team = seconds >= firstVoice[0] && seconds < firstVoice[1] ? winner
+      : seconds >= secondVoice[0] && seconds < secondVoice[1] ? other : '';
+    setSpeaker(player?.paused ? '' : team);
+    if (seconds < secondVoice[1]) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+
+function playClassroomReactions(scene, button = null) {
+  const { clip } = WINNER_REACTIONS[scene.kind];
+  const player = playAudio(clip, Boolean(button), null, {
+    button,
+    onError: () => showReactionSpeakers(scene, null),
+  });
+  showReactionSpeakers(scene, player);
+}
+
+function playArchiveSceneAudio(scene, button = null) {
+  if (scene.beat === 'announce') playAudio(WINNER_AUDIO[scene.kind], Boolean(button), null, { button });
+  else playClassroomReactions(scene, button);
+}
+
 function showWinnerReactions(scene) {
   const run = game.run;
-  const reaction = WINNER_REACTIONS[scene.kind];
   clearSceneTimers(scene);
+  stopAudio();
   scene.beat = 'winnerReaction';
   if (!scene.replay) {
     checkpointEnding(scene);
@@ -645,7 +752,7 @@ function showWinnerReactions(scene) {
   render();
   revealPanel($('ending'), true);
   $('ending-title').focus({ preventScroll: true });
-  playAudio(reaction.clip);
+  playClassroomReactions(scene);
 }
 
 function beginWinnerAnnouncement(scene) {
@@ -658,7 +765,8 @@ function beginWinnerAnnouncement(scene) {
   render();
   revealPanel($('ending'), true);
   $('ending-title').focus({ preventScroll: true });
-  playEndingBeat(scene, WINNER_AUDIO[scene.kind], 2900, () => showWinnerReactions(scene));
+  if (scene.replay) playArchiveSceneAudio(scene);
+  else playEndingBeat(scene, WINNER_AUDIO[scene.kind], 2900, () => showWinnerReactions(scene));
 }
 
 function replayWinnerAnnouncement() {
@@ -784,6 +892,7 @@ function rewind(reason = '', goal = '') {
 
 const retryEnvelopeAirtime = () => ['logBackupAirtimeMissed', 'logBackupVoluntaryRewind', 'logBackupEnvelopeRewind'].includes(game.previous?.text);
 const openingTurn = () => game.loop === 1 && game.run.elapsed === 0 && !game.run.outcome;
+const rewindQueueChoice = () => game.loop > 1 && game.run.elapsed === 0 && !known('schedule');
 const missingEndingGoals = () => Object.keys(LOOP_GOALS).filter((goal) => !game.unlocked.includes(goal));
 
 function recommendedGoal() {
@@ -911,7 +1020,7 @@ function actionChoices() {
       const detail = r.elapsed === CUE_TIME - 1 ? 'muteDeadlineDetail' : 'muteDetail';
       offer('mute', detail, () => step('micMessage', (run) => { run.mic = false; learn('mic'); }));
     }
-    if (!known('schedule')) offer('schedule', 'scheduleDetail', () => step('scheduleMessage', learnSchedule));
+    if (!known('schedule')) offer('schedule', rewindQueueChoice() ? 'rewindQueueDetail' : 'scheduleDetail', () => step('scheduleMessage', learnSchedule));
     if (!known('practice')) offer('practice', 'practiceDetail', () => step('practiceMessage', () => learn('practice')));
     if (!known('proof') && known('practice') && known('schedule')) {
       const choice = known('leak') ? { id: 'check', detail: 'checkDetail', run: openJournal, free: true }
@@ -954,6 +1063,7 @@ function chooseAction(perform) {
 function confirmInvestigation(label, perform) {
   pendingInvestigation = { run: game.run, perform };
   text('investigation-message', 'investigationMessage', t(label));
+  pauseIncident();
   investigationConfirm.showModal();
 }
 
@@ -962,8 +1072,10 @@ function renderChoices() {
   const lastChance = lastBackupChance(r);
   const openingAction = $('opening-action');
   const announcementAction = $('announcement-action');
+  const rewindAction = $('rewind-queue-action');
   openingAction?.replaceChildren();
   announcementAction.replaceChildren();
+  rewindAction.replaceChildren();
   $('choices').hidden = Boolean(r.outcome || gradingQuiz() || (r.questionDelivered && !r.classroomAnswersReady));
   text('choices-heading', lastChance ? 'finalBackupTitle' : 'actions');
   $('backup-deadline-note').hidden = !lastChance;
@@ -1000,6 +1112,10 @@ function renderChoices() {
   }));
   const announce = actionButton('announce');
   if (announce && showingAnnouncementPrep(r)) announcementAction.append(announce);
+  if (rewindQueueChoice()) {
+    const queue = actionButton('schedule');
+    if (queue) rewindAction.append(queue);
+  }
   if (openingTurn() && openingAction) {
     const mute = $('actions').querySelector('[data-action="mute"]');
     if (mute) openingAction.append(mute);
@@ -1204,7 +1320,7 @@ function renderIncidentCaptions() {
     ready: ['relayFeedReady', 'relayStudent', 'relayStudentLine'],
   }[phase];
   $('relay-feed').dataset.phase = phase;
-  text('relay-feed-label', incidentScene?.replay && audio ? 'relayFeedReplay' : status);
+  text('relay-feed-label', incidentScene?.paused ? 'relayFeedPaused' : incidentScene?.replay && audio ? 'relayFeedReplay' : status);
   text('relay-speaker', speaker);
   if ($('scene-line').textContent !== t(caption)) text('scene-line', caption);
   $('relay-jiu').hidden = phase !== 'ready';
@@ -1246,7 +1362,7 @@ function renderScene(live = liveEndingView()) {
   const announcementStandby = inAnnouncementStandby(r);
   const ready = announcementStandby && (announcementSignal === 2 || r.announcementReady);
   const questionStandby = !r.outcome && r.swapBriefPending;
-  const incidentOnAir = relay && incidentScene?.phase === 'answer' && !incidentScene.replay;
+  const incidentOnAir = relay && incidentScene?.phase === 'answer' && !incidentScene.replay && !incidentScene.paused;
   const standbyLabel = paused ? 'endingPaused' : announcementStandby || live?.standby ? 'announcementStandby'
     : questionStandby ? 'questionStandby' : relay && !incidentOnAir ? incidentScene ? 'broadcastStandby' : 'relayDecisionStandby'
       : !r.outcome && r.assigned && !r.handoffPending ? 'broadcastStandby' : '';
@@ -1390,6 +1506,11 @@ function renderEnding(live) {
   for (const id of ['ending-count', 'ending-story', 'ending-next', 'rewind', 'end-replay']) $(id).hidden = Boolean(live);
   $('ending-skip').hidden = paused || !live?.skip;
   $('ending-skip').classList.toggle('primary', endingScene?.beat === 'winnerReaction');
+  const replayAudio = $('replay-scene-audio');
+  replayAudio.hidden = !replay;
+  if (replay && manualRecording?.button !== replayAudio) {
+    text('replay-scene-audio', endingScene.beat === 'announce' ? 'replayListenAnnouncement' : 'replayListenReactions');
+  }
   $('replay-return').hidden = !replay;
   $('replay-announcement').hidden = Boolean(live) || !WINNER_AUDIO[r.outcome];
   $('ending-epilogue').hidden = Boolean(live) || !epilogueUnlocked();
@@ -1412,6 +1533,7 @@ function renderEnding(live) {
       text(id + '-line', line);
     }
   }
+  renderReactionSpeaker(endingScene?.speaker ?? '');
   if (live) {
     text('ending-skip', live.skip);
     text('ending-category', live.cue);
@@ -1518,7 +1640,11 @@ function renderMobileControls(focused) {
   else {
     const saveExcerpt = visible('save-excerpt');
     const compare = visible('excerpt-compare');
-    if (compare) controls = [compare];
+    const rewindQueue = $('rewind-queue-action').firstElementChild;
+    if (rewindQueue) {
+      controls = [primary !== rewindQueue ? primary : null, rewindQueue];
+      layout = 'decision';
+    } else if (compare) controls = [compare];
     else if (saveExcerpt) {
       controls = [saveExcerpt, primary?.dataset.action === 'findExcerpt' ? null : primary];
       layout = 'split';
@@ -1620,9 +1746,9 @@ function cluePlayback(id, title, label, tail = null) {
   const transcript = node('p', t(tail?.caption ?? clue.caption), 'clue-transcript');
   transcript.hidden = true;
   listen.addEventListener('click', () => {
-    if (stopRecording(listen)) return;
+    if (stopRecording(listen, true)) return;
     transcript.hidden = false;
-    journalAudio = playAudio(clue.clip, true, null, { tailSeconds: tail?.seconds, button: listen });
+    journalAudio = playAudio(clue.clip, true, null, { tailSeconds: tail?.seconds, button: listen, keepIncident: true });
   });
   return [listen, transcript];
 }
@@ -1680,8 +1806,12 @@ function renderJournal() {
     sample.append(heading, controls, transcript);
     return sample;
   }));
-  $('recording-missing').hidden = !known('leak') || known('practice');
+  const listenOnly = known('leak') && !known('practice');
+  $('recording-missing').hidden = !listenOnly;
   text('recording-missing', atLeak ? 'relayMissingOriginal' : 'recordingMissing');
+  text('compare-title', listenOnly ? 'relayListenTitle' : 'compareTitle');
+  if (listenOnly) $('compare-result').before(recordings);
+  else $('compare-area').append(recordings);
   recordings.hidden = !options.childElementCount;
   renderComparison();
 }
@@ -1694,17 +1824,18 @@ function renderComparison() {
   const needsOriginal = !known('practice');
   const needsQueue = !known('schedule');
   const proven = known('proof');
+  const canSelect = !needsOriginal && !proven && RECORDINGS.filter(known).length >= 2;
   const compared = game.compared && matchingSelection();
   for (const button of $('compare-options').querySelectorAll('[data-recording]')) {
     const included = selected.has(button.dataset.recording);
     button.setAttribute('aria-pressed', String(included));
     button.textContent = t(included ? 'recordingSelected' : 'recordingSelect');
-    button.hidden = proven;
+    button.hidden = !canSelect;
   }
-  $('compare-prompt')?.toggleAttribute('hidden', proven || (atLeak && needsOriginal));
+  $('compare-prompt')?.toggleAttribute('hidden', !canSelect);
   $('proof-path')?.toggleAttribute('hidden', !proven);
   $('journal-swap')?.toggleAttribute('hidden', !proven || !actionButton('swap'));
-  $('compare').disabled = selected.size !== 2 || proven;
+  $('compare').disabled = !canSelect || selected.size !== 2;
   text('compare', comparisonFeedback === 'pairChanged' ? 'compareAgain' : 'compare');
   const leak = leakRecordingCopy();
   const shortTitle = (id) => t(id === 'leak' ? leak.shortTitle : CLUES[id].shortTitle);
@@ -1714,7 +1845,7 @@ function renderComparison() {
     if (showPair) text('compare-pair', 'comparedPair', ...[...selected].map(shortTitle));
   }
   if ($('compare-selection')) {
-    $('journal-compare-actions').hidden = proven || RECORDINGS.filter(known).length < 2;
+    $('journal-compare-actions').hidden = !canSelect;
     $('compare-selection-summary').hidden = false;
     text('compare-selected-count', 'compareSelectedCount', selected.size);
     $('compare-selection').replaceChildren(...[...selected].map((id) => {
@@ -1752,7 +1883,7 @@ function renderComparison() {
   text('compare-feedback', feedback);
 }
 function openJournal() {
-  stopAudio();
+  if (!pauseIncident()) stopAudio();
   journalOpener = document.activeElement;
   journalHadProof = known('proof');
   comparisonFeedback = '';
@@ -1798,7 +1929,7 @@ $('connect').addEventListener('click', () => {
   game.proofMicOff = game.run.leaked ? game.run.leakMicOff : !game.run.mic;
   if (!game.run.outcome) record('logProof');
   comparisonFeedback = '';
-  if (audio === journalAudio) stopAudio();
+  if (audio === journalAudio) stopAudio(true);
   save();
   render();
   renderJournal();
@@ -1819,8 +1950,10 @@ $('journal-continue')?.addEventListener('click', () => {
 });
 $('journal-rewind')?.addEventListener('click', () => rewind('logMicCheckRewind'));
 $('journal').addEventListener('close', () => {
-  if (audio === journalAudio) stopAudio();
+  if ($('journal').open) return;
+  if (audio === journalAudio) stopAudio(true);
   journalAudio = null;
+  resumeIncident();
   if (!endingScene) {
     const swap = !journalHadProof && known('proof') ? actionButton('swap') : null;
     const opener = journalOpener?.isConnected && !journalOpener.hidden ? journalOpener : $('journal-open');
@@ -1861,6 +1994,7 @@ $('save-excerpt').addEventListener('click', () => {
 });
 $('other-actions-open')?.addEventListener('click', () => {
   if (otherActions.open) return;
+  pauseIncident();
   $('other-actions-list').append($('actions'));
   otherActions.returnValue = '';
   otherActions.showModal();
@@ -1869,6 +2003,7 @@ $('other-actions-close')?.addEventListener('click', () => otherActions.close());
 otherActions?.addEventListener('close', () => {
   if (!otherActions.open && $('actions').parentElement === $('other-actions-list')) $('actions-home').append($('actions'));
   if (!otherActions.returnValue && !$('other-actions-open').hidden) $('other-actions-open').focus({ preventScroll: true });
+  resumeIncident();
 });
 function cancelInvestigation() {
   pendingInvestigation = null;
@@ -1891,6 +2026,7 @@ $('investigation-go').addEventListener('click', () => {
 });
 investigationConfirm.addEventListener('close', () => {
   if (!investigationConfirm.open) pendingInvestigation = null;
+  resumeIncident();
 });
 $('review').addEventListener('click', () => {
   stopAudio();
@@ -1963,6 +2099,9 @@ $('end-replay').addEventListener('click', ({ currentTarget: button }) => {
   if (!stopRecording(button)) replayEnding(game.run, button);
 });
 $('replay-announcement').addEventListener('click', replayWinnerAnnouncement);
+$('replay-scene-audio').addEventListener('click', ({ currentTarget: button }) => {
+  if (endingScene?.replay && !stopRecording(button)) playArchiveSceneAudio(endingScene, button);
+});
 $('replay-return').addEventListener('click', () => {
   if (endingScene?.replay) finishEndingScene(false);
 });
