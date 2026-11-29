@@ -78,7 +78,7 @@ body[data-urgent="true"] #clock { color: var(--red); }
 #prevention-home { position: sticky; top: 0; z-index: 3; }
 .prevention-plan { margin-bottom: 12px; padding: 9px 11px; border: 1px solid #87694b; border-radius: 9px; background: #2d2938; }
 .prevention-plan h2 { margin-bottom: 5px; color: var(--gold); font-size: .95rem; line-height: 1.35; }
-.prevention-plan[data-late="true"] h2 { color: var(--red); }
+.prevention-plan[data-short="true"] h2 { color: var(--red); }
 .prevention-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .prevention-item { min-width: 0; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--deep); }
 .prevention-item > div:first-child { display: flex; flex-wrap: wrap; column-gap: 6px; justify-content: space-between; font-size: .83rem; line-height: 1.35; }
@@ -87,6 +87,10 @@ body[data-urgent="true"] #clock { color: var(--red); }
 .prevention-item .action { width: 100%; min-height: 44px; margin-top: 4px; padding: 5px 6px; }
 .prevention-item .action-detail { display: none; }
 .prevention-plan:lang(ko) { word-break: keep-all; }
+.prevention-warning { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: 7px; }
+.prevention-warning p { font-size: .86rem; line-height: 1.38; }
+#prevention-budget { color: var(--red); font-weight: 750; }
+.prevention-warning button { flex-shrink: 0; }
 .play-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); grid-template-areas: "scene console" "choices console" "history history"; gap: 14px; align-items: start; }
 .scene { grid-area: scene; display: flex; min-height: 280px; align-items: end; position: relative; isolation: isolate; overflow: hidden; border: 1px solid #53626a; border-radius: 12px; background: #273d47 url("./media/school-studio.webp") center 55% / cover; }
 .scene::before, .intro-view::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #111a20 1%, #111a20e8 19%, #141f269a 49%, #0b172433 85%); }
@@ -333,6 +337,12 @@ dialog::backdrop { background: #080e17bb; }
 .dialog-body { padding: 14px; }
 #journal[open] { display: flex; flex-direction: column; overflow: hidden; }
 #journal .dialog-body { min-height: 0; overflow-y: auto; }
+.journal-caption {
+  display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3px; flex: 0 0 4.5rem;
+  padding: 6px 14px; border-top: 1px solid var(--line); background: #242c3d;
+}
+#journal-caption-source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mint); font-size: .78rem; font-weight: 700; }
+#journal-caption-text { overflow: auto; overscroll-behavior: contain; white-space: pre-line; color: var(--paper); font-size: .85rem; line-height: 1.36; }
 .journal-compare-actions {
   display: flex; flex-shrink: 0; justify-content: space-between; align-items: center; gap: 8px;
   padding: 8px 14px; border-top: 1px solid var(--line); background: var(--deep);
@@ -362,7 +372,6 @@ dialog::backdrop { background: #080e17bb; }
 .clues h3 { font-size: .96rem; color: var(--mint); }
 .clues p { font-size: .86rem; color: var(--paper); margin-top: 4px; }
 .clues .utility { margin-top: 6px; font-size: .83rem; }
-.clues .clue-transcript { padding: 6px 8px; border-inline-start: 2px solid var(--mint); white-space: pre-line; }
 .compare { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line); }
 .compare-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 5px; margin-block: 8px; }
 .compare-options button { font-size: .83rem; }
@@ -390,7 +399,6 @@ dialog::backdrop { background: #080e17bb; }
 .compare-options .recording-sample { min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--deep); font-size: .86rem; }
 .recording-controls button { width: 100%; padding: 4px; text-align: center; line-height: 1.2; }
 .recording-controls button:lang(ko) { word-break: keep-all; }
-.recording-sample .clue-transcript { margin-top: 6px; font-size: .84rem; white-space: pre-line; }
 #recording-missing { margin-bottom: 6px; color: var(--gold); }
 button[data-recording-state] { border-color: #78ae9f; color: var(--mint); }
 button[data-recording-state] .play-symbol { color: var(--gold); }
@@ -422,6 +430,8 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   .mobile-status .prevention-item .action-top { display: block; }
   .mobile-status .prevention-item .action-top strong { display: block; font-size: .87rem; }
   .mobile-status .prevention-item .action-top small { display: block; margin-top: 2px; }
+  .prevention-warning { display: grid; }
+  .prevention-warning button { justify-self: start; padding: 4px 9px; font-size: .88rem; }
   .mobile-clock-slot:not(:empty) { display: block; flex: 1; min-width: 0; }
   .mobile-clock-slot .clock-face {
     display: flex; align-items: center; gap: 6px; min-height: 34px;
@@ -466,6 +476,7 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   #ending[data-replay="true"] #relay-ending-rooms .relay-rooms { height: clamp(72px, 15dvh, 128px); }
   #ending[data-replay="true"] #ending-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #ending[data-replay="true"] #ending-actions > button { min-width: 0; padding: 5px 6px; font-size: .88rem; line-height: 1.2; }
+  #ending[data-replay="true"] #ending-actions:has(#replay-scene-restart:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .scene { min-height: 125px; }
   .scene-inner { padding: 9px 10px; }
   #game-title { font-size: clamp(1.32rem, 5vw, 1.8rem); margin-block: 2px 4px; }
