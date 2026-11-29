@@ -62,6 +62,8 @@ body[data-urgent="true"] #clock { color: var(--red); }
 .clock-face[data-mode="standby"] #budget { color: var(--mint); }
 .clock-face[data-mode="live"] #budget { color: var(--red); }
 .clock-face[data-mode="replay"] #budget { color: #b5e5fa; }
+.backup-route { margin-top: 4px; color: var(--mint); font-size: .83rem; font-weight: 700; line-height: 1.3; }
+.backup-route:lang(ko) { word-break: keep-all; }
 .track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .track i { height: 3px; border-radius: 2px; background: #344652; }
 .track .remaining { background: #c8905a; }
@@ -132,6 +134,8 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
 .relay-answer { font-size: clamp(1.85rem, 4.8vw, 3.9rem); font-weight: 850; line-height: 1.12; letter-spacing: -.068em; word-break: keep-all; }
 .relay-answer em { color: var(--red); font-style: normal; }
 .relay-mic { color: var(--muted); font-size: .8rem; }
+.relay-voice-bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
+#relay-restart { padding: 4px 7px; font-size: .78rem; line-height: 1.2; }
 .relay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 3px; }
 .relay-controls .listen { width: max-content; color: var(--paper); }
 .relay-compare.listen { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -288,6 +292,7 @@ body[data-ending-focus="true"] #ending { order: -2; }
 .ending:is([data-beat="announce"], [data-beat="notice"]) { border-color: #b7806b; background: #322728; }
 .ending[data-replay="true"] { border-color: #648fa7; background: #232c3c; }
 .ending[data-replay="true"] .ending-meta { color: #b5e5fa; }
+.archive-position { color: var(--paper); font: 700 .8rem/1.2 var(--mono); white-space: nowrap; }
 .hold-receipts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
 .hold-receipts li { padding: 7px; border: 1px solid #566c69; border-radius: 6px; background: var(--deep); color: var(--mint); font-size: .8rem; }
 #hold-answer { margin-bottom: 8px; color: var(--mint); }
@@ -339,7 +344,7 @@ dialog::backdrop { background: #080e17bb; }
 #journal .dialog-body { min-height: 0; overflow-y: auto; }
 .journal-caption {
   display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3px; flex: 0 0 4.5rem;
-  padding: 6px 14px; border-top: 1px solid var(--line); background: #242c3d;
+  min-height: 0; height: 4.5rem; overflow: hidden; padding: 6px 14px; border-top: 1px solid var(--line); background: #242c3d;
 }
 #journal-caption-source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mint); font-size: .78rem; font-weight: 700; }
 #journal-caption-text { overflow: auto; overscroll-behavior: contain; white-space: pre-line; color: var(--paper); font-size: .85rem; line-height: 1.36; }
@@ -425,8 +430,9 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
     border: 1px solid var(--line); border-radius: 8px; background: var(--deep);
   }
   .mobile-status:has(.clock-face) { display: flex; align-items: center; gap: 5px; padding: 3px 4px 3px 8px; }
-  .mobile-status:has(.prevention-plan:not([hidden])) { flex-wrap: wrap; padding: 4px; }
+  .mobile-status:has(:is(.prevention-plan, .backup-route):not([hidden])) { flex-wrap: wrap; padding: 4px; }
   .mobile-status .prevention-plan { flex: 1 0 100%; margin: 0; padding: 6px; }
+  .mobile-status .backup-route { flex: 1 0 100%; margin: 0; padding: 2px 4px 3px; border-top: 1px solid var(--line); }
   .mobile-status .prevention-item .action-top { display: block; }
   .mobile-status .prevention-item .action-top strong { display: block; font-size: .87rem; }
   .mobile-status .prevention-item .action-top small { display: block; margin-top: 2px; }
@@ -455,7 +461,8 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   }
   .relay-feed { grid-area: feed; font-size: .7rem; }
   .relay-answer { grid-area: answer; font-size: clamp(1.42rem, 5.4vw, 2.35rem); }
-  .relay-mic { grid-area: mic; font-size: .68rem; }
+  .relay-voice-bottom { grid-area: mic; }
+  .relay-mic { font-size: .68rem; }
   .relay-controls { display: grid; grid-area: replay; margin: 0; }
   .relay-controls .listen { display: flex; width: 100%; padding: 4px 6px; font-size: .75rem; line-height: 1.28; word-break: keep-all; }
   .relay-controls .listen small { display: none; }

@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=27">
-  <script defer src="./school-copy.js?v=27"></script>
-  <script defer src="./school.js?v=27"></script>
+  <link rel="stylesheet" href="./school.css?v=28">
+  <script defer src="./school-copy.js?v=28"></script>
+  <script defer src="./school.js?v=28"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -65,6 +65,7 @@
           <time id="clock" aria-label="방송 시각">12:32</time>
           <span id="budget"></span>
         </div>
+        <p class="backup-route" id="backup-route" role="status" hidden></p>
       </div>
       <div class="track" id="track" aria-hidden="true"></div>
     </section>
@@ -118,7 +119,10 @@
             <div class="relay-voice">
               <p class="relay-feed" id="relay-feed" data-phase="answer"><i aria-hidden="true"></i><span id="relay-feed-label">두 교실 스피커 · 송출 중</span></p>
               <h2 class="relay-answer" id="relay-answer"><span data-t="relayAnswerStart">“정답은 </span><em data-t="relayAnswerNumber">3번</em><span data-t="relayAnswerEnd">입니다.”</span></h2>
-              <p class="relay-mic" id="relay-mic"></p>
+              <div class="relay-voice-bottom">
+                <p class="relay-mic" id="relay-mic"></p>
+                <button class="utility" id="relay-restart" type="button" data-t="relayRestart" hidden>대사 처음부터</button>
+              </div>
               <div class="relay-controls">
                 <div class="relay-replay" id="relay-replay-slot"></div>
                 <button class="listen relay-compare" id="relay-compare" type="button" aria-haspopup="dialog" aria-controls="journal">
@@ -243,6 +247,7 @@
         <section class="ending" id="ending" hidden aria-labelledby="ending-title">
           <div class="ending-meta">
             <span id="ending-category"></span><span id="ending-count"></span>
+            <span class="archive-position" id="archive-position" hidden></span>
             <span class="air-label" id="ending-on-air" hidden><i aria-hidden="true"></i>ON AIR</span>
             <span class="air-label" id="ending-standby" data-mode="standby" hidden><i aria-hidden="true"></i><span data-t="announcementStandby">발표 대기</span></span>
           </div>
@@ -286,7 +291,7 @@
             <button class="primary" id="rewind" type="button" data-t="rewind">12:32로 되감기</button>
             <button class="utility" id="end-replay" type="button" data-t="replayEnding">결말 음성 듣기</button>
             <button class="utility" id="replay-scene-audio" type="button" hidden>발표 재생</button>
-            <button class="utility" id="replay-scene-restart" type="button" data-t="archiveRestart" hidden>처음부터</button>
+            <button class="utility" id="replay-scene-restart" type="button" data-t="archiveRestart" hidden>이 장면 처음부터</button>
             <button class="utility" id="replay-return" type="button" data-t="replayReturn" hidden>결말로 돌아가기</button>
             <button class="utility" id="ending-skip" type="button" data-t="endingSkip" hidden>결과 바로 보기</button>
             <button class="primary" id="backup-confirm" type="button" data-t="backupConfirm" aria-describedby="ending-caption" hidden>문제 확인 · 두 교실 풀이 보기</button>
@@ -416,6 +421,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v27.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v28.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>

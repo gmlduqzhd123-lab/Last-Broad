@@ -46,6 +46,11 @@ const RECORDING_TAILS = {
   finalQuestion: { clip: 'questionTail', caption: 'questionTailClip' },
   door: { clip: 'doorTail', caption: 'doorClip' },
 };
+const JOURNAL_CAPTION_CUES = {
+  future: [[0, 'journalFutureAnswer'], [3.95, 'journalFutureVoice'], [6.19, 'journalFutureLeak']],
+  question: [[0, 'journalQuestionIntro'], [3.04, 'journalQuestionPrompt'],
+    [6.74, 'journalQuestionFirst'], [8.23, 'journalQuestionSecond'], [9.64, 'journalQuestionThird']],
+};
 const ENDINGS = {
   held: { title: 'endHeldTitle', caption: 'endHeldCaption', story: 'endHeldStory', clip: 'hold' },
   backup: { title: 'endBackupTitle', caption: 'winnerBackupCaption', story: 'endBackupStory', clip: 'backupRestart' },
@@ -60,9 +65,10 @@ const LOOP_GOALS = {
   backup: { label: 'goalBackup', endingLabel: 'endingRouteBackup', startLabel: 'endingStartBackup', tip: 'goalBackupTip' },
   held: { label: 'goalHeld', endingLabel: 'goalHeld', startLabel: 'endingStartHeld', tip: 'goalHeldTip' },
 };
+const WINNER_BEATS = ['announce', 'winnerReaction'];
 const ENDING_BEATS = {
-  clean: ['announce', 'winnerReaction'],
-  backup: ['announce', 'winnerReaction'],
+  clean: WINNER_BEATS,
+  backup: WINNER_BEATS,
   held: ['notice', 'received', 'heldAnswer'],
 };
 const RESULT_SCENES = {
@@ -97,7 +103,8 @@ const newRun = () => ({
   assigned: false, handoffPending: false, backup: false, returned: false, briefed: false,
   previewChecked: false, classroomsReady: false, swapBriefPending: false, questionDelivered: false, classroomAnswersReady: false,
   answersClosed: false, checked: false, announcementReady: false,
-  outcome: '', endingCheckpoint: null, incidentCheckpoint: null, backupGradePending: false, backupQuestionDelivered: false, message: '', log: [],
+  outcome: '', endingCheckpoint: null, incidentCheckpoint: null, archiveCheckpoint: null,
+  backupGradePending: false, backupQuestionDelivered: false, message: '', log: [],
 });
 const $ = (id) => document.getElementById(id);
 const clock = (elapsed) => '12:' + (32 + elapsed);
@@ -135,6 +142,18 @@ function load() {
       && INCIDENT_BEATS.some((beat) => beat.phase === incident?.phase)
       && Number.isFinite(incident.seconds) && incident.seconds >= 0 && incident.seconds <= 30
       ? { phase: incident.phase, seconds: incident.seconds } : null;
+    fresh.run.archiveCheckpoint = null;
+    const archive = run.archiveCheckpoint;
+    if (WINNER_AUDIO[run.outcome] && WINNER_BEATS.includes(archive?.beat)) {
+      const positions = {};
+      for (const beat of WINNER_BEATS) {
+        const entry = archive.positions?.[beat];
+        if (!Number.isFinite(entry?.seconds) || entry.seconds < 0 || entry.seconds > 60) continue;
+        const duration = Number.isFinite(entry.duration) && entry.duration > 0 && entry.duration <= 60 ? entry.duration : 0;
+        positions[beat] = { seconds: duration ? Math.min(entry.seconds, duration) : entry.seconds, duration, ended: entry.ended === true };
+      }
+      fresh.run.archiveCheckpoint = { beat: archive.beat, open: archive.open === true, positions };
+    }
     if (!Object.hasOwn(LOOP_GOALS, run.goal)) fresh.run.goal = '';
     if (run.winnerCard) fresh.run.announcementReady = true;
     if (inAnnouncementStandby(fresh.run)) fresh.run.mic = false;
@@ -427,9 +446,10 @@ function rememberIncident() {
 
 const savedIncident = () => !incidentScene && canStartBackup(game.run) ? game.run.incidentCheckpoint : null;
 
-function pauseIncident() {
+function pauseIncident(byChoice = false) {
   const scene = incidentScene;
   if (!scene || !canStartBackup(game.run)) return false;
+  if (byChoice) scene.userPaused = true;
   if (scene.paused) return true;
   scene.paused = true;
   scene.remaining = Math.max(0, scene.deadline - performance.now());
@@ -445,12 +465,20 @@ function pauseIncident() {
   return true;
 }
 
-function resumeIncident() {
+function resumeIncident(byChoice = false) {
   const scene = incidentScene;
-  if (!scene?.paused || $('journal').open || otherActions.open || investigationConfirm.open) return;
+  if (!scene?.paused || (scene.userPaused && !byChoice) || document.querySelector('dialog[open]')) return;
   scene.paused = false;
+  scene.userPaused = false;
   if (!canStartBackup(game.run)) { stopAudio(); return; }
   const { player, recording } = scene;
+  if (byChoice) {
+    scene.replay = true;
+    if (player) {
+      player.muted = false;
+      if (scene.audioStarted) scene.remaining = incidentPlaybackLimit(player);
+    }
+  }
   scene.recording = null;
   if (player?.ended) { scene.advance(); return; }
   if (player?.error) { scene.read(); return; }
@@ -502,7 +530,7 @@ function playIncident(explicit = false, button = null, checkpoint = null, restor
     scene.advance = advance;
     scene.read = read;
     scene.audioStarted = false;
-    const player = scene.player = playAudio(beat.clip, explicit, advance, {
+    const player = scene.player = playAudio(beat.clip, scene.replay, advance, {
       button, onError: read, keepIncident: true, keepTimeWhenMuted: true,
       preparedPlayer: index === firstBeat ? restoredAudio?.player : null,
     });
@@ -522,46 +550,49 @@ function playIncident(explicit = false, button = null, checkpoint = null, restor
   playBeat(firstBeat);
 }
 
-async function prepareDialoguePlayer(source, seconds) {
-  const player = new Audio();
-  player.preload = 'auto';
-  await new Promise((resolve, reject) => {
-    player.addEventListener('loadedmetadata', resolve, { once: true });
-    player.addEventListener('error', reject, { once: true });
-    player.src = source;
-  });
-  await new Promise((resolve, reject) => {
-    player.addEventListener('seeked', resolve, { once: true });
-    player.addEventListener('error', reject, { once: true });
-    player.currentTime = Math.min(seconds, Math.max(0, player.duration - .05));
-    if (!player.seeking) resolve();
-  });
-  return player;
+async function loadRecordingAt(clip, seconds) {
+  // The public host can return a whole file for a range request. A local blob supports seeking.
+  const response = await fetch(audioSource(clip));
+  if (!response.ok) throw new Error('Could not load recording');
+  const source = URL.createObjectURL(await response.blob());
+  try {
+    const player = new Audio();
+    player.preload = 'auto';
+    await new Promise((resolve, reject) => {
+      player.addEventListener('loadedmetadata', resolve, { once: true });
+      player.addEventListener('error', reject, { once: true });
+      player.src = source;
+    });
+    await new Promise((resolve, reject) => {
+      player.addEventListener('seeked', resolve, { once: true });
+      player.addEventListener('error', reject, { once: true });
+      player.currentTime = Math.min(seconds, Math.max(0, player.duration - .05));
+      if (!player.seeking) resolve();
+    });
+    return { player, source };
+  } catch (error) {
+    URL.revokeObjectURL(source);
+    throw error;
+  }
 }
 
-async function resumeSavedIncident(checkpoint, button) {
+async function resumeSavedIncident(checkpoint) {
   const run = game.run;
-  if (!checkpoint.seconds) { playIncident(true, button, checkpoint); return; }
+  if (!checkpoint.seconds) { playIncident(true, null, checkpoint); return; }
   const { clip } = INCIDENT_BEATS.find((beat) => beat.phase === checkpoint.phase);
   restoringIncidentRun = run;
   incidentRestoreFailed = false;
   renderScene();
-  let source;
+  let prepared;
   try {
-    // The public host can return a whole file for a range request. A local blob supports seeking.
-    const response = await fetch(audioSource(clip));
-    if (!response.ok) throw new Error('Could not load dialogue');
-    const file = await response.blob();
+    prepared = await loadRecordingAt(clip, checkpoint.seconds);
     if (game.run !== run || savedIncident() !== checkpoint || document.querySelector('dialog[open]')) return;
-    source = URL.createObjectURL(file);
-    const player = await prepareDialoguePlayer(source, checkpoint.seconds);
-    if (game.run !== run || savedIncident() !== checkpoint || document.querySelector('dialog[open]')) return;
-    playIncident(true, button, checkpoint, { player, source });
-    source = null;
+    playIncident(true, null, checkpoint, prepared);
+    prepared = null;
   } catch {
     if (game.run === run) incidentRestoreFailed = true;
   } finally {
-    if (source) URL.revokeObjectURL(source);
+    if (prepared) URL.revokeObjectURL(prepared.source);
     if (restoringIncidentRun === run) restoringIncidentRun = null;
     if (game.run === run) renderScene();
   }
@@ -663,15 +694,19 @@ function commitEnding(run) {
 
 function finishEndingScene(playClosing = true) {
   const r = game.run;
-  const replay = endingScene.replay;
-  if (replay) rememberedArchive = endingScene;
-  clearSceneTimers(endingScene);
+  const scene = endingScene;
+  const replay = scene.replay;
+  clearSceneTimers(scene);
   endingScene = null;
-  if (!replay) {
+  if (replay) {
+    rememberedArchive = scene;
+    pauseArchive(scene);
+    rememberArchive(scene, false);
+  } else {
     r.endingCheckpoint = null;
+    stopAudio();
     save();
   }
-  stopAudio();
   render();
   revealPanel($('ending-heading'), true);
   $(replay ? 'replay-announcement' : 'ending-title').focus({ preventScroll: true });
@@ -830,37 +865,109 @@ function playClassroomReactions(scene) {
   showReactionSpeakers(scene, player);
 }
 
+function archivePosition(track) {
+  const player = track?.player;
+  return {
+    seconds: player?.currentTime ?? track?.position?.seconds ?? 0,
+    duration: Number.isFinite(player?.duration) ? player.duration : track?.position?.duration ?? 0,
+    ended: player?.ended ?? track?.position?.ended ?? false,
+  };
+}
+
+function rememberArchive(scene, open = true) {
+  const positions = {};
+  for (const beat of WINNER_BEATS) {
+    if (scene.tracks[beat]) positions[beat] = archivePosition(scene.tracks[beat]);
+  }
+  game.run.archiveCheckpoint = { open, beat: scene.beat, positions };
+  save();
+}
+
+function pauseArchive(scene) {
+  const track = scene.tracks[scene.beat];
+  if (track?.loading) scene.tracks[scene.beat] = { position: track.position };
+  scene.reactionPlayback = null;
+  stopAudio();
+}
+
+function archiveTime(seconds) {
+  const time = Math.floor(seconds);
+  return Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0');
+}
+
+function renderArchiveTime(scene) {
+  const position = archivePosition(scene.tracks[scene.beat]);
+  const total = Math.floor(position.duration);
+  const elapsed = archiveTime(position.ended && total ? total : position.seconds);
+  const value = total ? elapsed + ' / ' + archiveTime(total) : elapsed;
+  const counter = $('archive-position');
+  if (counter.textContent !== value) counter.textContent = value;
+  const label = t('archivePlaybackTime', value);
+  if (counter.getAttribute('aria-label') !== label) counter.setAttribute('aria-label', label);
+}
+
 function renderArchivePlayback(scene) {
   const track = scene.tracks[scene.beat];
   const player = track?.player;
+  const position = archivePosition(track);
   const button = $('replay-scene-audio');
   const startKey = scene.beat === 'announce' ? 'archivePlayAnnouncement' : 'archivePlayReactions';
   let state = 'ready';
   let label = startKey;
-  if (track?.failed) { state = 'error'; label = 'archiveRetry'; }
-  else if (player?.ended) { state = 'ended'; label = 'archiveReplay'; }
+  if (track?.loading) { state = 'loading'; label = 'archiveAudioLoading'; }
+  else if (track?.failed) { state = 'error'; label = 'archiveRetry'; }
+  else if (position.ended) { state = 'ended'; label = 'archiveRestart'; }
   else if (player && !player.paused) { state = 'playing'; label = 'archivePause'; }
-  else if (player?.currentTime > 0) { state = 'paused'; label = 'archiveResume'; }
+  else if (position.seconds > 0) { state = 'paused'; label = 'archiveResume'; }
   button.dataset.playback = state;
+  button.disabled = state === 'loading';
   text(button.id, label);
-  $('replay-scene-restart').hidden = state !== 'paused';
+  $('replay-scene-restart').hidden = state !== 'paused' && state !== 'playing' && !(state === 'error' && position.seconds > 0);
   text('budget', state === 'playing' ? 'replayRecording' : state === 'paused' ? 'archivePausedClock' : 'archiveIdleClock');
   text('ending-category', state === 'playing' ? 'replayAnnouncementCue' : state === 'paused' ? 'archivePausedCue' : 'archiveIdleCue');
+  renderArchiveTime(scene);
 }
 
-function playArchiveAudio(scene, automatic = false) {
+async function playArchiveAudio(scene, automatic = false) {
   const beat = scene.beat;
   let track = scene.tracks[beat];
-  if (!track || track.failed || track.player.ended) {
+  if (track?.loading) return;
+  const isCurrent = () => endingScene === scene && scene.beat === beat && scene.tracks[beat] === track;
+  const position = archivePosition(track);
+  if (!track?.player || track.failed || position.ended) {
     const clip = beat === 'announce' ? WINNER_AUDIO[scene.kind] : WINNER_REACTIONS[scene.kind].clip;
-    const player = new Audio(audioSource(clip));
-    track = { player };
+    if (track?.source) URL.revokeObjectURL(track.source);
+    const offset = position.ended ? 0 : position.seconds;
+    track = { position: { ...position, seconds: offset, ended: false }, loading: offset > 0 };
     scene.tracks[beat] = track;
-    const isCurrent = () => endingScene === scene && scene.beat === beat && scene.tracks[beat] === track;
+    let prepared;
+    if (offset > 0) {
+      renderArchivePlayback(scene);
+      try {
+        prepared = await loadRecordingAt(clip, offset);
+      } catch {
+        track.failed = true;
+      }
+      track.loading = false;
+      if (!isCurrent()) {
+        if (prepared) URL.revokeObjectURL(prepared.source);
+        return;
+      }
+      if (track.failed) { renderArchivePlayback(scene); return; }
+    }
+    track.player = prepared?.player ?? new Audio(audioSource(clip));
+    track.source = prepared?.source;
+    const { player } = track;
+    for (const event of ['loadedmetadata', 'timeupdate']) {
+      player.addEventListener(event, () => {
+        if (isCurrent()) renderArchiveTime(scene);
+      });
+    }
     for (const event of ['playing', 'pause', 'ended']) {
       player.addEventListener(event, () => {
         if (!isCurrent()) return;
         renderArchivePlayback(scene);
+        rememberArchive(scene);
         if (beat !== 'winnerReaction') return;
         if (event === 'playing' && audio === player) showReactionSpeakers(scene, player);
         if (event === 'ended') {
@@ -884,7 +991,7 @@ function playArchiveAudio(scene, automatic = false) {
   track.pausedBySetting = false;
   player.play().catch((error) => {
     if (error.name !== 'AbortError') track.failed = true;
-    if (endingScene === scene && scene.beat === beat && scene.tracks[beat] === track) {
+    if (isCurrent()) {
       if (track.failed && audio === player) stopAudio();
       renderArchivePlayback(scene);
     }
@@ -896,7 +1003,7 @@ function setArchiveAutoSpeech(scene) {
   const track = scene.tracks[scene.beat];
   if (game.sound) {
     if (!track || track.pausedBySetting) playArchiveAudio(scene, true);
-  } else if (track?.automatic && !track.player.paused) {
+  } else if (track?.automatic && track.player && !track.player.paused) {
     track.pausedBySetting = true;
     track.player.pause();
     renderArchivePlayback(scene);
@@ -905,11 +1012,12 @@ function setArchiveAutoSpeech(scene) {
 
 function showArchiveBeat(scene, beat) {
   if (scene.beat === beat) return;
-  stopAudio();
+  pauseArchive(scene);
   scene.beat = beat;
   scene.reactionPlayback = null;
-  const player = scene.tracks[beat]?.player;
-  scene.speaker = beat === 'winnerReaction' && player && !player.ended ? reactionSpeakerAt(scene.kind, player.currentTime) : '';
+  const position = archivePosition(scene.tracks[beat]);
+  scene.speaker = beat === 'winnerReaction' && !position.ended ? reactionSpeakerAt(scene.kind, position.seconds) : '';
+  rememberArchive(scene);
   render();
   revealPanel($('ending'), true);
   if (game.sound && !scene.tracks[beat]) playArchiveAudio(scene, true);
@@ -949,6 +1057,19 @@ function replayWinnerAnnouncement() {
   if (endingScene || !WINNER_AUDIO[outcome]) return;
   if (rememberedArchive?.kind === outcome) {
     endingScene = rememberedArchive;
+    const position = archivePosition(endingScene.tracks[endingScene.beat]);
+    endingScene.speaker = endingScene.beat === 'winnerReaction' && !position.ended
+      ? reactionSpeakerAt(outcome, position.seconds) : '';
+    rememberArchive(endingScene);
+    render();
+    revealPanel($('ending'), true);
+  } else if (game.run.archiveCheckpoint) {
+    const { beat, positions } = game.run.archiveCheckpoint;
+    const tracks = Object.fromEntries(Object.entries(positions).map(([name, position]) => [name, { position }]));
+    const position = archivePosition(tracks[beat]);
+    const speaker = beat === 'winnerReaction' && !position.ended ? reactionSpeakerAt(outcome, position.seconds) : '';
+    endingScene = { kind: outcome, minute: LIMIT, timers: [], replay: true, tracks, beat, speaker };
+    rememberArchive(endingScene);
     render();
     revealPanel($('ending'), true);
   } else {
@@ -1054,6 +1175,9 @@ function rewind(reason = '', goal = '') {
   game.previous = moment ?? { minute: r.elapsed, text: 'logNoEnd' };
   game.loop += 1;
   game.run = newRun();
+  for (const track of Object.values(rememberedArchive?.tracks ?? {})) {
+    if (track.source) URL.revokeObjectURL(track.source);
+  }
   rememberedArchive = null;
   game.run.goal = goal;
   classroomScene = null;
@@ -1624,8 +1748,15 @@ function renderScene(live = liveEndingView()) {
   if (relay && monitor.parentElement !== $('relay-replay-slot')) $('relay-replay-slot').append(monitor);
   if (!relay && monitor.parentElement !== $('monitor-controls')) $('monitor-controls').prepend(monitor);
   const restoring = restoringIncidentRun === r && Boolean(checkpoint);
-  const relayMonitor = restoring ? 'relayRestoreLoading' : checkpoint ? incidentRestoreFailed ? 'relayRestoreRetry' : 'relayResume' : 'relayReplay';
-  if (manualRecording?.button !== monitor) text('monitor-label', relay ? relayMonitor : openingRecord ? 'openingRecordListen' : monitorInfo()[0]);
+  const relayPlaying = relay && Boolean(incidentScene && !incidentScene.paused);
+  const relayMonitor = restoring ? 'relayRestoreLoading'
+    : checkpoint ? incidentRestoreFailed ? 'relayRestoreRetry' : 'relayResume'
+      : incidentScene?.paused ? 'relayResume' : relayPlaying ? 'relayPause' : 'relayReplay';
+  if (manualRecording?.button !== monitor) {
+    text('monitor-label', relay ? relayMonitor : openingRecord ? 'openingRecordListen' : monitorInfo()[0]);
+    monitor.querySelector('.play-symbol').textContent = relayPlaying ? 'Ⅱ' : '▶';
+  }
+  $('relay-restart').hidden = !relay || !(incidentScene || checkpoint);
   if (openingRecord) $('monitor').setAttribute('aria-describedby', 'opening-record-copy');
   else $('monitor').removeAttribute('aria-describedby');
   $('monitor').disabled = Boolean(live || r.swapBriefPending || r.handoffPending || restoring);
@@ -1730,6 +1861,7 @@ function renderEnding(live) {
   $('ending-skip').hidden = paused || !live?.skip;
   $('ending-skip').classList.toggle('primary', endingScene?.beat === 'winnerReaction');
   $('archive-tabs').hidden = !replay;
+  $('archive-position').hidden = !replay;
   $('replay-scene-audio').hidden = !replay;
   if (!replay) $('replay-scene-restart').hidden = true;
   if (replay) {
@@ -1800,6 +1932,21 @@ function renderEnding(live) {
   }
 }
 
+function renderBackupRoute() {
+  const r = game.run;
+  const route = $('backup-route');
+  const home = $(mobileClock.matches ? 'mobile-status' : 'desktop-clock-slot');
+  if (route.parentElement !== home) home.append(route);
+  route.hidden = Boolean(r.outcome || r.queued || (!r.assigned && activeGoal() !== 'backup'));
+  if (route.hidden) return;
+  const next = r.elapsed < CUE_TIME || canStartBackup(r) ? 'backupRouteHandoff'
+    : r.handoffPending ? 'backupRouteNotice'
+    : r.assigned && !r.backup && r.elapsed === CUE_TIME + 1 ? 'backupRouteEnvelope'
+    : r.backup && !r.returned && r.elapsed <= CUE_TIME + 2 ? 'backupRouteReturn'
+    : lastBackupChance(r) ? 'backupRouteAir' : 'backupRouteHold';
+  if (route.textContent !== t(next)) text(route.id, next);
+}
+
 function renderClock(minute, live, classrooms) {
   const r = game.run;
   const face = $('clock').closest('.clock-face');
@@ -1827,6 +1974,7 @@ function renderClock(minute, live, classrooms) {
   } else if (canStartBackup(r) || r.assigned) {
     text('budget', 'backupDeadlineClock', t(remaining === 1 ? 'one' : 'actionCount', remaining));
   } else text('budget', remaining === 1 ? 'budgetOne' : 'budget', remaining);
+  renderBackupRoute();
 }
 
 function restoreMobileControls() {
@@ -1970,9 +2118,18 @@ function cluePlayback(recording, title, label) {
   listen.addEventListener('click', () => {
     if (stopRecording(listen, true)) return;
     text('journal-caption-source', 'journalCaptionSource', t(label), t(title));
-    text('journal-caption-text', recording.caption);
+    const cues = JOURNAL_CAPTION_CUES[recording.clip];
+    text('journal-caption-text', cues?.[0][1] ?? recording.caption);
     $('journal-caption-text').scrollTop = 0;
-    journalAudio = playAudio(recording.clip, true, null, { button: listen, keepIncident: true });
+    const player = journalAudio = playAudio(recording.clip, true, null, { button: listen, keepIncident: true });
+    if (player && cues) player.addEventListener('timeupdate', () => {
+      if (audio !== player || journalAudio !== player || !$('journal').open) return;
+      const [, caption] = cues.findLast(([seconds]) => player.currentTime >= seconds);
+      if ($('journal-caption-text').textContent !== t(caption)) {
+        text('journal-caption-text', caption);
+        $('journal-caption-text').scrollTop = 0;
+      }
+    });
   });
   return listen;
 }
@@ -2192,9 +2349,15 @@ $('journal').addEventListener('close', () => {
 });
 function playMonitor() {
   const button = $('monitor');
+  if (canStartBackup(game.run)) {
+    const checkpoint = savedIncident();
+    if (incidentScene?.paused) resumeIncident(true);
+    else if (incidentScene) pauseIncident(true);
+    else if (checkpoint) resumeSavedIncident(checkpoint);
+    else playIncident(true);
+    return;
+  }
   if (stopRecording(button)) return;
-  const checkpoint = savedIncident();
-  if (checkpoint) { resumeSavedIncident(checkpoint, button); return; }
   const [, caption, clip] = monitorInfo();
   monitorSelection = caption;
   render();
@@ -2204,6 +2367,12 @@ function playMonitor() {
   else playAudio(clip, true, null, { button });
 }
 $('monitor').addEventListener('click', playMonitor);
+$('relay-restart').addEventListener('click', () => {
+  if (!canStartBackup(game.run)) return;
+  game.run.incidentCheckpoint = null;
+  save();
+  playIncident(true);
+});
 $('replay-incident').addEventListener('click', ({ currentTarget: button }) => {
   if (stopRecording(button)) return;
   monitorSelection = 'incidentTranscript';
@@ -2258,12 +2427,13 @@ investigationConfirm.addEventListener('close', () => {
   resumeIncident();
 });
 $('review').addEventListener('click', () => {
-  stopAudio();
+  if (!pauseIncident()) stopAudio();
   text('review-note', 'reviewNote');
   logRows('review-list');
   $('review-dialog').showModal();
 });
 $('review-close').addEventListener('click', () => $('review-dialog').close());
+$('review-dialog').addEventListener('close', () => resumeIncident());
 $('review-rewind').addEventListener('click', () => rewind());
 $('rewind').addEventListener('click', () => rewind());
 $('ending-routes')?.addEventListener('click', (event) => {
@@ -2343,11 +2513,12 @@ $('replay-scene-audio').addEventListener('click', () => {
   const scene = endingScene;
   if (!scene?.replay) return;
   const track = scene.tracks[scene.beat];
-  if (track && !track.failed && !track.player.paused && !track.player.ended) {
+  if (track?.player && !track.failed && !track.player.paused && !track.player.ended) {
     track.automatic = false;
     track.pausedBySetting = false;
     track.player.pause();
     renderArchivePlayback(scene);
+    rememberArchive(scene);
   } else {
     playArchiveAudio(scene);
   }
@@ -2355,9 +2526,12 @@ $('replay-scene-audio').addEventListener('click', () => {
 $('replay-scene-restart').addEventListener('click', () => {
   const scene = endingScene;
   if (!scene?.replay) return;
+  const source = scene.tracks[scene.beat]?.source;
+  if (source) URL.revokeObjectURL(source);
   delete scene.tracks[scene.beat];
   scene.speaker = '';
   renderReactionSpeaker('');
+  rememberArchive(scene);
   playArchiveAudio(scene);
   $('replay-scene-audio').focus({ preventScroll: true });
 });
@@ -2461,9 +2635,13 @@ $('language').addEventListener('click', () => {
 });
 
 renderLanguage();
-window.addEventListener('pagehide', rememberIncident);
+function rememberListeningPositions() {
+  rememberIncident();
+  if (endingScene?.replay) rememberArchive(endingScene);
+}
+window.addEventListener('pagehide', rememberListeningPositions);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') rememberIncident();
+  if (document.visibilityState === 'hidden') rememberListeningPositions();
 });
 mobileClock.addEventListener('change', render);
 if (mobileActions && typeof ResizeObserver === 'function') new ResizeObserver(updateDockHeight).observe(mobileActions);
@@ -2488,6 +2666,8 @@ if (game.run.endingCheckpoint && $('ending-resume')) {
     render();
     if (beat === 'explain') playBackupExplanation(endingScene);
   }
+} else if (game.run.archiveCheckpoint?.open) {
+  replayWinnerAnnouncement();
 } else if (game.run.queued && !game.run.outcome && !game.run.answersClosed && game.run.questionDelivered && !game.run.classroomAnswersReady) {
   startClassrooms('clean');
 } else {
