@@ -106,10 +106,11 @@ const INTRO_SHOTS = [
 
 const newRun = () => ({
   elapsed: 0, room: 'studio', goal: '', mic: true, queued: false, leaked: false, leakMicOff: false,
-  assigned: false, handoffPending: false, backup: false, returned: false, briefed: false,
+  assigned: false, handoffPending: false, handoffCheckpoint: null, backup: false, returned: false, briefed: false,
   previewChecked: false, classroomsReady: false, swapBriefPending: false, questionDelivered: false, classroomAnswersReady: false,
-  answersClosed: false, checked: false, announcementReady: false,
-  outcome: '', endingCheckpoint: null, incidentCheckpoint: null, incidentPreviousCheckpoint: null, archiveCheckpoint: null,
+  answersClosed: false, checked: false, gradeHint: false, announcementReady: false,
+  outcome: '', endingCheckpoint: null, incidentCheckpoint: null, incidentPreviousCheckpoint: null,
+  incidentManualCheckpoint: null, archiveCheckpoint: null,
   backupGradePending: false, backupQuestionDelivered: false, message: '', log: [],
 });
 const $ = (id) => document.getElementById(id);
@@ -127,7 +128,8 @@ function readIncidentCheckpoint(position) {
 function load() {
   const fresh = {
     version: 2, loop: 1, known: ['future'], unlocked: [], compared: false, proofMicOff: false, seen: false, epilogueSeen: false,
-    language: 'ko', sound: false, previous: null, leakOrigin: '', journalPositions: {}, run: newRun(),
+    language: 'ko', sound: false, previous: null, leakOrigin: '', journalPositions: {}, journalLastClip: '',
+    endingRecords: {}, epilogueProgress: 'record', run: newRun(),
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -135,6 +137,8 @@ function load() {
     for (const flag of ['compared', 'proofMicOff', 'seen', 'sound', 'epilogueSeen']) fresh[flag] = saved[flag] === true;
     if (saved.language === 'en') fresh.language = 'en';
     if (Number.isSafeInteger(saved.loop) && saved.loop > 0) fresh.loop = saved.loop;
+    if (JOURNAL_CLIPS.has(saved.journalLastClip)) fresh.journalLastClip = saved.journalLastClip;
+    if (saved.epilogueProgress === 'archive') fresh.epilogueProgress = 'archive';
     for (const clip of JOURNAL_CLIPS) {
       const seconds = saved.journalPositions?.[clip];
       if (Number.isFinite(seconds) && seconds > 0 && seconds <= 60) fresh.journalPositions[clip] = seconds;
@@ -143,6 +147,14 @@ function load() {
     if (['future', 'rewound'].includes(saved.leakOrigin)) fresh.leakOrigin = saved.leakOrigin;
     if (fresh.known.includes('schedule') && !fresh.known.includes('finalQuestion')) fresh.known.push('finalQuestion');
     if (Array.isArray(saved.unlocked)) fresh.unlocked = [...new Set(saved.unlocked.filter((id) => Object.hasOwn(ENDINGS, id)))];
+    for (const kind of fresh.unlocked) {
+      const entry = saved.endingRecords?.[kind];
+      if (!Number.isInteger(entry?.loop) || entry.loop < 1 || entry.loop > fresh.loop
+        || !Number.isInteger(entry.minute) || entry.minute <= CUE_TIME || entry.minute > LIMIT) continue;
+      const decision = ['endHeldByChoice', 'endHeldMissedDeparture', 'endHeldMissedAirtime'].includes(entry.decision)
+        ? entry.decision : '';
+      fresh.endingRecords[kind] = { loop: entry.loop, minute: entry.minute, briefed: entry.briefed === true, decision };
+    }
     const previous = saved.previous;
     if (Number.isInteger(previous?.minute) && previous.minute >= 0 && previous.minute <= LIMIT
       && Object.hasOwn(SCHOOL_COPY, previous.text)) fresh.previous = previous;
@@ -150,13 +162,22 @@ function load() {
     if (!run || !Number.isInteger(run.elapsed) || run.elapsed < 0 || run.elapsed > LIMIT
       || (run.room !== 'studio' && run.room !== 'hall') || (run.outcome && !Object.hasOwn(ENDINGS, run.outcome))) return fresh;
     fresh.run = { ...fresh.run, ...run };
+    fresh.run.gradeHint = run.gradeHint === true;
+    fresh.run.handoffCheckpoint = run.handoffPending && Number.isFinite(run.handoffCheckpoint)
+      && run.handoffCheckpoint >= 0 && run.handoffCheckpoint <= 13 ? run.handoffCheckpoint : null;
     const checkpoint = run.endingCheckpoint;
     fresh.run.endingCheckpoint = ENDING_BEATS[run.outcome]?.includes(checkpoint?.beat)
       && Number.isInteger(checkpoint.minute) && checkpoint.minute >= CUE_TIME + 1 && checkpoint.minute <= LIMIT
       ? { beat: checkpoint.beat, minute: checkpoint.minute } : null;
+    if (fresh.run.endingCheckpoint?.beat === 'announce' && Number.isFinite(checkpoint.announcementSeconds)
+      && checkpoint.announcementSeconds >= 0 && checkpoint.announcementSeconds <= WINNER_ANNOUNCEMENTS[run.outcome].duration) {
+      fresh.run.endingCheckpoint.announcementSeconds = checkpoint.announcementSeconds;
+    }
     const atLeak = run.elapsed === CUE_TIME && run.leaked && !run.assigned && !run.outcome;
     fresh.run.incidentCheckpoint = atLeak ? readIncidentCheckpoint(run.incidentCheckpoint) : null;
     fresh.run.incidentPreviousCheckpoint = atLeak ? readIncidentCheckpoint(run.incidentPreviousCheckpoint) : null;
+    const manual = [fresh.run.incidentCheckpoint, fresh.run.incidentPreviousCheckpoint].find((position) => position?.userPaused);
+    fresh.run.incidentManualCheckpoint = atLeak ? readIncidentCheckpoint(run.incidentManualCheckpoint) ?? manual ?? null : null;
     fresh.run.archiveCheckpoint = null;
     const archive = run.archiveCheckpoint;
     if (WINNER_ANNOUNCEMENTS[run.outcome] && WINNER_BEATS.includes(archive?.beat)) {
@@ -217,11 +238,14 @@ let incidentScene;
 let restoringIncidentRun;
 let incidentRestoreFailed = false;
 let handoffTimer;
+let handoffPlayback;
+let handoffWaiting = game.run.handoffPending && game.seen;
+let handoffLoading = false;
 let journalTrack;
 let journalExitFocus;
 let journalOpener;
 let journalHadProof;
-let gradeFeedback = '';
+let endingRecordsReturn;
 let monitorSelection;
 let pendingInvestigation;
 const selected = new Set(game.compared ? MATCHING_RECORDINGS.filter((id) => game.known.includes(id)) : []);
@@ -466,9 +490,10 @@ function incidentPosition() {
   return userPaused ? { phase, seconds, userPaused: true } : { phase, seconds };
 }
 
-function rememberIncident() {
+function rememberIncident(byChoice = false) {
   if (!incidentScene || !canStartBackup(game.run)) return;
   game.run.incidentCheckpoint = incidentPosition();
+  if (byChoice) game.run.incidentManualCheckpoint = game.run.incidentCheckpoint;
   save();
 }
 
@@ -478,7 +503,10 @@ function pauseIncident(byChoice = false) {
   const scene = incidentScene;
   if (!scene || !canStartBackup(game.run)) return false;
   if (byChoice) scene.userPaused = true;
-  if (scene.paused) return true;
+  if (scene.paused) {
+    if (byChoice) rememberIncident(true);
+    return true;
+  }
   scene.paused = true;
   scene.remaining = Math.max(0, scene.deadline - performance.now());
   clearTimeout(scene.timer);
@@ -488,7 +516,7 @@ function pauseIncident(byChoice = false) {
     scene.player.pause();
     clearRecordingStatus();
   }
-  rememberIncident();
+  rememberIncident(byChoice);
   updateIncidentScene();
   return true;
 }
@@ -662,12 +690,23 @@ function briefJiu(run) {
   record('logBriefed');
 }
 
-function finishHandoff(run) {
-  if (run !== game.run || !run.handoffPending) return;
+const handoffClip = (run) => run.briefed ? 'handoffLiveKnown' : 'handoffLive';
+
+function clearHandoffPlayback() {
   clearTimeout(handoffTimer);
+  if (handoffPlayback?.source) URL.revokeObjectURL(handoffPlayback.source);
+  handoffPlayback = null;
+}
+
+function finishHandoff(run, skipped = false) {
+  if (run !== game.run || !run.handoffPending) return;
   stopAudio();
+  clearHandoffPlayback();
+  handoffWaiting = false;
+  handoffLoading = false;
   run.handoffPending = false;
-  run.message = 'handoffStandbyScene';
+  run.handoffCheckpoint = null;
+  run.message = skipped ? 'handoffSkippedScene' : 'handoffStandbyScene';
   record(run.message);
   save();
   render();
@@ -675,20 +714,53 @@ function finishHandoff(run) {
   actionButton('getBackup')?.focus({ preventScroll: true });
 }
 
-function playHandoffNotice(run) {
-  clearTimeout(handoffTimer);
+function playHandoffNotice(run, prepared = null, resumed = false) {
+  clearHandoffPlayback();
+  handoffWaiting = false;
+  handoffLoading = false;
   const done = () => finishHandoff(run);
-  const readNotice = () => {
-    clearTimeout(handoffTimer);
-    handoffTimer = setTimeout(done, run.briefed ? 7800 : 6300);
+  const onError = () => {
+    clearHandoffPlayback();
+    if (resumed) {
+      handoffWaiting = true;
+      render();
+    } else {
+      handoffTimer = setTimeout(done, run.briefed ? 7800 : 6300);
+    }
   };
-  playAudio(run.briefed ? 'handoffLiveKnown' : 'handoffLive', false, done, {
-    keepTimeWhenMuted: true, onError: readNotice,
+  const player = playAudio(handoffClip(run), false, done, {
+    keepTimeWhenMuted: true, onError, preparedPlayer: prepared?.player,
   });
+  handoffPlayback = { player, source: prepared?.source };
   handoffTimer = setTimeout(done, 12500);
+  render();
   revealPanel($('scene'));
+  if (resumed) $('handoff-skip').focus({ preventScroll: true });
 }
-$('handoff-skip').addEventListener('click', () => finishHandoff(game.run));
+
+$('handoff-resume').addEventListener('click', async () => {
+  const run = game.run;
+  if (!run.handoffPending || !handoffWaiting || handoffLoading) return;
+  const seconds = run.handoffCheckpoint ?? 0;
+  if (!seconds) { playHandoffNotice(run, null, true); return; }
+  handoffLoading = true;
+  renderScene();
+  let prepared;
+  try {
+    prepared = await loadRecordingAt(handoffClip(run), seconds);
+    if (game.run !== run || !run.handoffPending) return;
+    playHandoffNotice(run, prepared, true);
+    prepared = null;
+  } catch {
+    if (game.run === run && run.handoffPending) {
+      handoffLoading = false;
+      renderScene();
+    }
+  } finally {
+    if (prepared) URL.revokeObjectURL(prepared.source);
+  }
+});
+$('handoff-skip').addEventListener('click', () => finishHandoff(game.run, true));
 
 function askAboutEnvelope() {
   const run = game.run;
@@ -724,6 +796,9 @@ function later(scene, delay, action) {
 
 function commitEnding(run) {
   if (!game.unlocked.includes(run.outcome)) game.unlocked.push(run.outcome);
+  const ending = endingFor(run);
+  const decision = ending.story === 'endHeldMissedAirtime' ? ending.story : ending.decision ?? '';
+  game.endingRecords[run.outcome] = { loop: game.loop, minute: endingScene.minute, briefed: run.briefed, decision };
   record(ENDINGS[run.outcome].title);
   save();
 }
@@ -826,6 +901,9 @@ function playEndingBeat(scene, clip, duration, next) {
 
 function checkpointEnding(scene) {
   game.run.endingCheckpoint = { beat: scene.beat, minute: scene.minute };
+  if (scene.beat === 'announce') {
+    game.run.endingCheckpoint.announcementSeconds = scene.announcementSeconds ?? 0;
+  }
 }
 
 function playHoldNotice(scene) {
@@ -1098,6 +1176,7 @@ function showWinnerReactions(scene) {
   const run = game.run;
   clearSceneTimers(scene);
   stopAudio();
+  releaseWinnerAnnouncement(scene);
   scene.beat = 'winnerReaction';
   checkpointEnding(scene);
   if (run.backupGradePending) {
@@ -1112,20 +1191,32 @@ function showWinnerReactions(scene) {
   playClassroomReactions(scene);
 }
 
-function beginWinnerAnnouncement(scene) {
+function releaseWinnerAnnouncement(scene) {
+  cancelAnimationFrame(scene.winnerFrame);
+  if (scene.announcementSource) URL.revokeObjectURL(scene.announcementSource);
+  scene.announcementSource = null;
+  scene.announcementPlayer = null;
+}
+
+function beginWinnerAnnouncement(scene, prepared = null) {
+  const { clip, nameAt, duration } = WINNER_ANNOUNCEMENTS[scene.kind];
+  const offset = prepared?.player.currentTime ?? 0;
   scene.beat = 'announce';
-  scene.winnerNameSpoken = false;
+  scene.paused = false;
+  scene.restoring = false;
+  scene.resumeError = false;
+  scene.announcementSeconds = offset;
+  scene.winnerNameSpoken = offset >= nameAt;
   checkpointEnding(scene);
   if (scene.kind === 'backup') recordBackupBeat('logBackupAnnounced', scene.minute);
   save();
   render();
   revealPanel($('ending'), true);
   $('ending-title').focus({ preventScroll: true });
-  const { clip, nameAt, duration } = WINNER_ANNOUNCEMENTS[scene.kind];
   const done = () => showWinnerReactions(scene);
   const readAnnouncement = () => {
     clearSceneTimers(scene);
-    const seconds = scene.announcementPlayer?.currentTime ?? 0;
+    const seconds = Math.max(offset, scene.announcementPlayer?.currentTime ?? 0);
     if (audio === scene.announcementPlayer) stopAudio();
     later(scene, Math.max(0, nameAt - seconds) * 1000, () => {
       scene.winnerNameSpoken = true;
@@ -1133,11 +1224,37 @@ function beginWinnerAnnouncement(scene) {
     });
     later(scene, Math.max(0, duration - seconds) * 1000, done);
   };
+  scene.announcementSource = prepared?.source;
   const player = scene.announcementPlayer = playAudio(clip, false, done, {
-    keepTimeWhenMuted: true, onError: readAnnouncement,
+    keepTimeWhenMuted: true, onError: readAnnouncement, preparedPlayer: prepared?.player,
   });
   player.addEventListener('playing', () => followWinnerName(scene, player));
   later(scene, 8000, readAnnouncement);
+}
+
+async function resumeWinnerAnnouncement(scene) {
+  if (scene.restoring) return;
+  const seconds = scene.announcementSeconds;
+  if (!seconds) { beginWinnerAnnouncement(scene); return; }
+  scene.restoring = true;
+  scene.resumeError = false;
+  renderEnding(liveEndingView());
+  let prepared;
+  try {
+    prepared = await loadRecordingAt(WINNER_ANNOUNCEMENTS[scene.kind].clip, seconds);
+    if (endingScene !== scene || !scene.paused) return;
+    beginWinnerAnnouncement(scene, prepared);
+    prepared = null;
+  } catch {
+    if (endingScene === scene && scene.paused) {
+      scene.restoring = false;
+      scene.resumeError = true;
+      renderEnding(liveEndingView());
+      $('ending-resume').focus({ preventScroll: true });
+    }
+  } finally {
+    if (prepared) URL.revokeObjectURL(prepared.source);
+  }
 }
 
 function replayWinnerAnnouncement() {
@@ -1193,11 +1310,12 @@ function step(message, apply = null, outcome = '', minutes = 1) {
   const r = game.run;
   if (r.outcome || r.elapsed >= LIMIT) return;
   if (!outcome && lastBackupChance(r)) record('logBackupAirtimeMissed');
-  gradeFeedback = '';
+  r.gradeHint = false;
   monitorSelection = null;
   stopAudio();
   r.incidentCheckpoint = null;
   r.incidentPreviousCheckpoint = null;
+  r.incidentManualCheckpoint = null;
   if (apply) apply(r);
   const endMinute = r.elapsed + minutes;
   for (let minute = r.elapsed + 1; minute < endMinute; minute += 1) {
@@ -1270,10 +1388,11 @@ function rewind(reason = '', goal = '') {
   rememberedArchive = null;
   game.run.goal = goal;
   classroomScene = null;
-  clearTimeout(handoffTimer);
+  clearHandoffPlayback();
+  handoffWaiting = false;
+  handoffLoading = false;
   announcementSignal = 0;
   monitorSelection = null;
-  gradeFeedback = '';
   stopAudio();
   $('history').open = false;
   if ($('journal').open) {
@@ -1301,15 +1420,17 @@ function recommendedGoal() {
 }
 
 const activeGoal = () => game.run.goal || recommendedGoal();
-const showingPreventionPlan = () => {
+const consideringPrevention = () => {
   const r = game.run;
-  return game.loop > 1 && activeGoal() === 'clean' && !r.queued && !r.outcome && r.elapsed < CUE_TIME;
+  const goal = activeGoal();
+  return (goal === 'clean' || (game.loop === 1 && !goal)) && !r.queued && !r.outcome && r.elapsed < CUE_TIME;
 };
 function preventionActionCount() {
   const clues = known('proof') ? 0 : ['mic', 'schedule', 'practice'].filter((id) => !known(id)).length;
   return clues + (game.run.room === 'hall' ? 1 : 0) + 1;
 }
-const preventionIsShort = () => showingPreventionPlan() && preventionActionCount() > CUE_TIME - game.run.elapsed;
+const preventionIsShort = () => consideringPrevention() && preventionActionCount() > CUE_TIME - game.run.elapsed;
+const showingPreventionPlan = () => game.loop === 1 ? preventionIsShort() : consideringPrevention();
 
 function mission() {
   const r = game.run;
@@ -1552,13 +1673,14 @@ function focusGradeCard() {
 function gradeAnswer(kind, answer) {
   if (gradingQuiz() !== kind) return;
   if (answer !== QUIZ[kind].correct) {
-    gradeFeedback = QUIZ[kind].hint;
-    text('grade-feedback', gradeFeedback);
+    game.run.gradeHint = true;
+    save();
+    text('grade-feedback', QUIZ[kind].hint);
     revealPanel($('answer-cards'));
     return;
   }
-  gradeFeedback = '';
   if (kind === 'clean') { step('checkAnswersMessage', (run) => { run.checked = true; }); return; }
+  game.run.gradeHint = false;
   game.run.checked = true;
   game.run.answersClosed = true;
   recordBackupBeat('backupGraded', endingScene.minute);
@@ -1591,7 +1713,7 @@ function renderAnswers() {
   for (const id of ['grade-question', 'grade-prompt', 'grade-feedback']) $(id).hidden = !grading;
   text('grade-question', quiz.question);
   text('grade-prompt', kind === 'clean' ? 'gradePrompt' : 'gradeBackupPrompt');
-  text('grade-feedback', gradeFeedback);
+  text('grade-feedback', r.gradeHint ? quiz.hint : '');
   scoreSlip.hidden = !r.checked || Boolean(r.outcome && !prep);
   $('private-score').textContent = scoreLine(kind);
   $('pending-public-score').textContent = scoreLine('');
@@ -1730,7 +1852,7 @@ const inWinnerBroadcast = (scene) => scene?.beat === 'announce' || scene?.beat =
 function renderRelayScreen(live) {
   const r = game.run;
   const prep = showingAnnouncementPrep(r);
-  const finale = inWinnerBroadcast(endingScene) && !endingScene.paused;
+  const finale = inWinnerBroadcast(endingScene);
   document.body.dataset.winnerRelay = String(finale);
   $('relay-ending-rooms').hidden = !finale;
   const slot = $(prep ? 'relay-prep-rooms' : finale ? 'relay-ending-rooms' : 'relay-incident-rooms');
@@ -1769,7 +1891,8 @@ function renderScene(live = liveEndingView()) {
   const ready = announcementStandby && (announcementSignal === 2 || r.announcementReady);
   const questionStandby = !r.outcome && r.swapBriefPending;
   const incidentOnAir = relay && incidentScene?.phase === 'answer' && !incidentScene.replay && !incidentScene.paused;
-  const standbyLabel = paused ? 'endingPaused' : announcementStandby || live?.standby ? 'announcementStandby'
+  const standbyLabel = paused ? 'endingPaused' : handoffWaiting ? 'handoffPaused'
+    : announcementStandby || live?.standby ? 'announcementStandby'
     : questionStandby ? 'questionStandby' : relay && !incidentOnAir ? incidentScene || checkpoint ? 'broadcastStandby' : 'relayDecisionStandby'
       : !r.outcome && r.assigned && !r.handoffPending ? 'broadcastStandby' : '';
   const leadIn = PRE_BROADCAST[r.elapsed];
@@ -1791,7 +1914,10 @@ function renderScene(live = liveEndingView()) {
       : leadIn && waiting ? leadIn.caption
       : r.message || (game.loop > 1 ? 'remembered' : 'present'));
   const showStudent = !r.outcome && r.leaked && r.assigned && r.elapsed === CUE_TIME + 1;
-  $('handoff-skip').hidden = !r.handoffPending;
+  $('handoff-controls').hidden = !r.handoffPending;
+  $('handoff-resume').hidden = !handoffWaiting;
+  $('handoff-resume').disabled = handoffLoading;
+  text('handoff-resume', handoffLoading ? 'archiveAudioLoading' : 'handoffResume', playbackTime(r.handoffCheckpoint ?? 0));
   $('handoff-student')?.toggleAttribute('hidden', !showStudent);
   const showFastWait = canStartBackup(r) && r.log.some((entry) => entry.text === 'logFastWait');
   $('fast-wait-summary')?.toggleAttribute('hidden', !showFastWait);
@@ -1801,14 +1927,16 @@ function renderScene(live = liveEndingView()) {
   $('air-label').dataset.held = String(!onAir);
   $('air-label').dataset.mode = replay ? 'replay' : standbyLabel ? 'standby' : onAir ? 'live' : 'off';
   $('air-label').lastElementChild.textContent = replay ? t('replayRecording') : standbyLabel ? t(standbyLabel) : onAir ? 'ON AIR' : 'OFF AIR';
-  const micState = paused ? 'off' : live?.mic ?? (r.handoffPending ? 'jiuMic' : r.mic && (onAir || relay) ? 'open' : 'off');
+  const micState = paused || handoffWaiting ? 'off' : live?.mic ?? (r.handoffPending ? 'jiuMic' : r.mic && (onAir || relay) ? 'open' : 'off');
   const pendingQuestion = awaitingQuestion(r);
   const questionReceived = r.queued && r.questionDelivered && r.elapsed === CUE_TIME;
-  const file = paused ? 'endingPaused' : live?.file ?? (r.outcome ? 'closed' : r.handoffPending ? 'liveNotice' : standbyLabel ? standbyLabel
+  const file = paused ? 'endingPaused' : live?.file ?? (r.outcome ? 'closed' : handoffWaiting ? 'handoffPaused'
+    : r.handoffPending ? 'liveNotice' : standbyLabel ? standbyLabel
     : r.leaked ? incidentOnAir ? 'publicNow' : 'publicDone'
       : pendingQuestion ? 'questionDelivery' : questionReceived ? 'questionReceived'
         : r.queued ? r.elapsed < CUE_TIME ? 'questionStandby' : 'cleanNow' : 'waiting');
-  text('console-status', paused ? 'endingPaused' : live?.status ?? (r.outcome ? 'closed' : r.handoffPending ? 'handoffOnAirStatus'
+  text('console-status', paused ? 'endingPaused' : live?.status ?? (r.outcome ? 'closed' : handoffWaiting ? 'handoffPaused'
+    : r.handoffPending ? 'handoffOnAirStatus'
     : announcementStandby ? ready ? 'announcementConsoleReady' : 'announcementConsoleWaiting'
     : questionStandby ? 'cueSwapped' : r.assigned ? 'consoleHeld'
     : r.leaked ? 'consoleAccident' : pendingQuestion ? 'questionDeliveryStatus' : r.elapsed >= CUE_TIME ? 'consoleClean' : 'consoleReady'));
@@ -1879,6 +2007,8 @@ function logRows(container) {
 }
 
 const epilogueUnlocked = () => game.unlocked.length === Object.keys(ENDINGS).length;
+const epilogueLabel = () => game.epilogueProgress === 'archive' ? 'epilogueResume'
+  : game.epilogueSeen ? 'epilogueReplay' : 'epilogueOpen';
 
 function renderGoals() {
   const run = game.run;
@@ -1908,6 +2038,7 @@ function renderPreventionPlan() {
   if (plan.parentElement !== home) home.append(plan);
   plan.hidden = !show;
   plan.dataset.short = String(short);
+  plan.dataset.first = String(game.loop === 1);
   $('prevention-warning').hidden = !short;
   if (show) text('prevention-deadline', short ? onTime ? 'preventionShort' : 'preventionLate' : 'preventionDeadline');
   if (short) text('prevention-budget', 'preventionBudget', CUE_TIME - game.run.elapsed, preventionActionCount());
@@ -1950,6 +2081,15 @@ function renderEnding(live) {
   $('ending').dataset.paused = String(paused);
   $('ending').dataset.replay = String(replay);
   $('ending-resume-panel')?.toggleAttribute('hidden', !paused);
+  if (paused) {
+    const seconds = endingScene.announcementSeconds ?? 0;
+    const announcement = endingScene.beat === 'announce';
+    text('ending-resume-copy', endingScene.resumeError ? 'endingResumeError'
+      : announcement && seconds > 0 ? 'endingResumeAt' : 'endingResumePrompt', playbackTime(seconds));
+    text('ending-resume', endingScene.restoring ? 'archiveAudioLoading' : 'endingResume');
+    $('ending-resume').disabled = Boolean(endingScene.restoring);
+    $('ending-restart').hidden = !announcement || seconds <= 0;
+  }
   $('ending-routes-panel')?.setAttribute('hidden', '');
   const showingBackupOptions = endingScene?.beat === 'question';
   $('backup-options').hidden = !showingBackupOptions;
@@ -1969,8 +2109,9 @@ function renderEnding(live) {
   }
   $('replay-return').hidden = !replay;
   $('replay-announcement').hidden = Boolean(live) || !WINNER_ANNOUNCEMENTS[r.outcome];
+  $('ending-records-open').hidden = Boolean(live) || !game.unlocked.length;
   $('ending-epilogue').hidden = Boolean(live) || !epilogueUnlocked();
-  text('ending-epilogue', game.epilogueSeen ? 'epilogueReplay' : 'epilogueOpen');
+  text('ending-epilogue', epilogueLabel());
   $('ending-actions').hidden = paused || Boolean(live && !live.skip && !showingBackupOptions && !replay);
   $('ending-on-air').hidden = paused || !live || live.mic === 'off';
   $('ending-standby').hidden = !live?.standby;
@@ -1994,7 +2135,7 @@ function renderEnding(live) {
     text('ending-skip', live.skip);
     text('ending-category', live.cue);
     text('ending-title', live.title);
-    $('ending-caption').hidden = paused || !live.caption;
+    $('ending-caption').hidden = (paused && endingScene.beat !== 'announce') || !live.caption;
     if (endingScene.beat === 'announce') {
       $('ending-caption').dataset.winnerLine = t(live.caption);
       renderWinnerCaption(endingScene);
@@ -2049,7 +2190,7 @@ function renderBackupRoute() {
     return;
   }
   const next = canStartBackup(r) ? r.room === 'hall' ? 'backupRouteHallHandoff' : 'backupRouteHandoff'
-    : r.handoffPending ? 'backupRouteNotice'
+    : r.handoffPending ? handoffWaiting ? 'backupRouteResume' : 'backupRouteNotice'
     : r.assigned && !r.backup && r.elapsed === CUE_TIME + 1 ? 'backupRouteEnvelope'
     : r.backup && !r.returned && r.elapsed <= CUE_TIME + 2 ? 'backupRouteReturn'
     : lastBackupChance(r) ? 'backupRouteAir' : 'backupRouteHold';
@@ -2067,7 +2208,7 @@ function renderClock(minute, live, classrooms) {
   const remaining = LIMIT - minute;
   const phase = { received: 'classroomHeard', solving: 'classroomSolving', first: 'classroomAnswerIn', ready: 'clockAnswersReady' }[classrooms?.phase];
   const paused = endingScene?.paused;
-  const airing = !paused && (live?.mic === 'open' || live?.mic === 'jiuMic' || awaitingQuestion(r) || r.handoffPending);
+  const airing = !paused && (live?.mic === 'open' || live?.mic === 'jiuMic' || awaitingQuestion(r) || (r.handoffPending && !handoffWaiting));
   face.dataset.mode = endingScene?.replay ? 'replay' : airing ? 'live' : paused || r.swapBriefPending || showingAnnouncementPrep(r) ? 'standby' : '';
   if (paused) text('budget', 'endingPaused');
   else if (showingAnnouncementPrep(r)) text('budget', r.announcementReady || r.outcome ? 'clockWinnerReady' : 'clockClassReady');
@@ -2117,9 +2258,10 @@ function renderMobileControls(focused) {
   let layout = 'single';
   if (gradingQuiz()) controls = [$('answer-list')];
   else if (endingScene) {
-    controls = [visible('ending-resume'), visible('backup-confirm')];
+    controls = [visible('ending-resume'), visible('ending-restart'), visible('backup-confirm')];
+    if (endingScene.paused) layout = 'split';
     if (!inWinnerBroadcast(endingScene)) controls.push(visible('ending-skip'));
-  } else if (r.outcome) controls = [visible('ending-routes')];
+  } else if (r.outcome) controls = [visible('ending-routes') ?? visible('ending-epilogue')];
   else {
     const saveExcerpt = visible('save-excerpt');
     const compare = visible('excerpt-compare');
@@ -2191,8 +2333,9 @@ function render() {
   $('history').hidden = Boolean(live) || !r.log.length;
   $('journal-open').disabled = Boolean(live || r.handoffPending);
   $('replay-intro').disabled = Boolean(live || r.handoffPending);
+  $('menu-ending-records').hidden = !game.unlocked.length || Boolean(live || r.handoffPending);
   $('menu-epilogue').hidden = !epilogueUnlocked() || Boolean(live) || (!r.outcome && r.elapsed !== 0);
-  text('menu-epilogue', game.epilogueSeen ? 'epilogueReplay' : 'epilogueOpen');
+  text('menu-epilogue', epilogueLabel());
   renderSound();
   renderScene(live);
   renderGoals();
@@ -2234,7 +2377,9 @@ function renderJournalClipButton(button) {
   const { journalClip, journalLabel, journalTitle } = button.dataset;
   const state = journalTrack?.clip === journalClip ? journalTrack.state
     : game.journalPositions[journalClip] ? 'paused' : 'ready';
-  const label = t(journalAudioLabels[state] ?? journalLabel);
+  const full = journalLabel === 'recordingFullListen' || journalLabel === 'recordingLeakFullListen';
+  const resume = journalLabel === 'recordingTailListen' ? 'journalResumeTail' : full ? 'journalResumeFull' : 'journalAudioResume';
+  const label = t(state === 'paused' ? resume : journalAudioLabels[state] ?? journalLabel);
   button.textContent = label;
   button.setAttribute('aria-label', label + ' · ' + t(journalTitle));
   if (state === 'ready') delete button.dataset.recordingState;
@@ -2253,12 +2398,22 @@ function renderJournalTransport() {
   text('journal-transport', label);
   $('journal-transport').disabled = disabled;
   $('journal-repeat').disabled = disabled;
+  renderJournalTime();
+}
+
+function renderJournalTime() {
+  const position = $('journal-caption-time');
+  position.hidden = !journalTrack;
+  if (!journalTrack) return;
+  const elapsed = playbackTime(journalTrack.player?.currentTime ?? journalTrack.start);
+  if (position.textContent !== elapsed) position.textContent = elapsed;
+  position.setAttribute('aria-label', t('journalTimeLabel', elapsed));
 }
 
 function rememberJournalTrack(track = journalTrack) {
   const player = track?.player;
-  if (!player || player.currentTime <= 0) return;
-  const seconds = player.ended ? undefined : player.currentTime;
+  if (!player) return;
+  const seconds = player.ended || player.currentTime <= 0 ? undefined : player.currentTime;
   if (seconds === game.journalPositions[track.clip]) return;
   if (seconds === undefined) delete game.journalPositions[track.clip];
   else game.journalPositions[track.clip] = seconds;
@@ -2318,6 +2473,7 @@ async function startJournalTrack(track, seconds = 0) {
   const isCurrent = () => journalTrack === track && track.player === player && $('journal').open;
   const syncCaption = () => {
     if (!isCurrent() || player.paused || player.seeking) return;
+    renderJournalTime();
     if (track.repeatUntil !== null) {
       if (player.currentTime >= track.repeatUntil) {
         track.repeatUntil = null;
@@ -2358,14 +2514,29 @@ function toggleJournalTrack(track) {
     track.player.pause();
     setJournalPlayback(track, 'paused');
   } else if (track.state === 'paused') {
-    playJournalTrack(track);
+    if (track.player) playJournalTrack(track);
+    else startJournalTrack(track, track.start);
   } else if (track.state === 'ended') {
     track.repeatUntil = null;
     showJournalCaption(track, 0);
     startJournalTrack(track);
-  } else if (track.state === 'error') {
+  } else if (track.state === 'ready' || track.state === 'error') {
     startJournalTrack(track, track.start);
   }
+}
+
+function selectJournalRecording(button, play = false) {
+  const { journalClip: clip, journalTitle: title, journalLabel: label, journalCaption: caption } = button.dataset;
+  clearJournalPlayback();
+  const start = game.journalPositions[clip] ?? 0;
+  const cues = JOURNAL_CAPTION_CUES[clip] ?? [[0, caption]];
+  const track = journalTrack = { clip, cues, start, repeatUntil: null };
+  game.journalLastClip = clip;
+  save();
+  text('journal-caption-source', 'journalCaptionSource', t(label), t(title));
+  showJournalCaption(track, journalCueAt(track, start));
+  if (play) startJournalTrack(track, start);
+  else setJournalPlayback(track, start ? 'paused' : 'ready');
 }
 
 function cluePlayback(recording, title, label) {
@@ -2375,16 +2546,11 @@ function cluePlayback(recording, title, label) {
   listen.dataset.journalClip = recording.clip;
   listen.dataset.journalTitle = title;
   listen.dataset.journalLabel = label;
+  listen.dataset.journalCaption = recording.caption;
   renderJournalClipButton(listen);
   listen.addEventListener('click', () => {
     if (journalTrack?.clip === recording.clip) { toggleJournalTrack(journalTrack); return; }
-    clearJournalPlayback();
-    const cues = JOURNAL_CAPTION_CUES[recording.clip] ?? [[0, recording.caption]];
-    const track = journalTrack = { clip: recording.clip, cues, repeatUntil: null };
-    const seconds = game.journalPositions[recording.clip] ?? 0;
-    text('journal-caption-source', 'journalCaptionSource', t(label), t(title));
-    showJournalCaption(track, journalCueAt(track, seconds));
-    startJournalTrack(track, seconds);
+    selectJournalRecording(listen, true);
   });
   return listen;
 }
@@ -2435,20 +2601,7 @@ function renderJournal() {
     button.type = 'button';
     button.dataset.recording = id;
     button.setAttribute('aria-describedby', heading.id);
-    button.addEventListener('click', () => {
-      if (selected.has(id)) selected.delete(id);
-      else {
-        if (selected.size === 2) selected.delete(selected.values().next().value);
-        selected.add(id);
-      }
-      if (game.compared || comparisonFeedback) comparisonFeedback = 'pairChanged';
-      if (game.compared) {
-        game.compared = false;
-        save();
-      }
-      selectedSource = '';
-      renderComparison();
-    });
+    button.addEventListener('click', () => toggleComparisonRecording(id));
     controls.append(full, listen, button);
     sample.append(heading, controls);
     return sample;
@@ -2464,6 +2617,21 @@ function renderJournal() {
 }
 const matchingSelection = () => selected.size === MATCHING_RECORDINGS.length && MATCHING_RECORDINGS.every((id) => selected.has(id));
 const canConnectComparison = () => game.compared && matchingSelection() && !known('proof') && known('mic') && known('schedule');
+
+function toggleComparisonRecording(id) {
+  if (selected.has(id)) selected.delete(id);
+  else {
+    if (selected.size === 2) selected.delete(selected.values().next().value);
+    selected.add(id);
+  }
+  if (game.compared || comparisonFeedback) comparisonFeedback = 'pairChanged';
+  if (game.compared) {
+    game.compared = false;
+    save();
+  }
+  selectedSource = '';
+  renderComparison();
+}
 
 function renderComparison() {
   const r = game.run;
@@ -2486,6 +2654,7 @@ function renderComparison() {
   text('compare', comparisonFeedback === 'pairChanged' ? 'compareAgain' : 'compare');
   const leak = leakRecordingCopy();
   const shortTitle = (id) => t(id === 'leak' ? leak.shortTitle : CLUES[id].shortTitle);
+  const recordingTitle = (id) => id === 'leak' ? leak.title : CLUES[id].title;
   if ($('compare-pair')) {
     const showPair = compared && !proven || comparisonFeedback === 'pairNo';
     $('compare-pair').hidden = !showPair;
@@ -2496,9 +2665,19 @@ function renderComparison() {
     $('compare-selection-summary').hidden = false;
     text('compare-selected-count', 'compareSelectedCount', selected.size);
     $('compare-selection').replaceChildren(...[...selected].map((id) => {
-      const title = id === 'leak' ? leak.title : CLUES[id].title;
-      const item = node('li', shortTitle(id));
-      item.title = t(title);
+      const item = node('li');
+      const remove = node('button', '', 'comparison-remove');
+      remove.type = 'button';
+      const mark = node('span', '×');
+      mark.setAttribute('aria-hidden', 'true');
+      remove.append(node('span', shortTitle(id)), mark);
+      remove.setAttribute('aria-label', t('compareRemoveRecording', t(recordingTitle(id))));
+      remove.addEventListener('click', () => {
+        toggleComparisonRecording(id);
+        const next = $('compare-selection').querySelector('button') ?? $('compare-options').querySelector('[data-recording]');
+        next?.focus();
+      });
+      item.append(remove);
       return item;
     }));
   }
@@ -2528,6 +2707,13 @@ function renderComparison() {
   $('compare-decision')?.toggleAttribute('hidden', feedback !== 'pairNeedMicDeadline');
   $('compare-feedback').hidden = !feedback;
   text('compare-feedback', feedback);
+  const wrongPair = feedback === 'pairNo';
+  $('compare-relisten').hidden = !wrongPair;
+  $('compare-relisten').replaceChildren(...(wrongPair ? [...selected].map((id) => {
+    const item = node('div');
+    item.append(node('p', shortTitle(id)), cluePlayback(RECORDING_TAILS[id], recordingTitle(id), 'recordingTailListen'));
+    return item;
+  }) : []));
 }
 function openJournal() {
   clearJournalPlayback();
@@ -2540,6 +2726,11 @@ function openJournal() {
   selectedSource = '';
   renderJournal();
   $('journal').showModal();
+  if (game.journalLastClip) {
+    const selector = `[data-journal-clip="${game.journalLastClip}"]`;
+    const last = $('recording-pair').querySelector(selector) ?? $('journal-clues').querySelector(selector);
+    if (last) selectJournalRecording(last);
+  }
   if (known('practice') && known('schedule') && !known('proof')) $('compare-area').scrollIntoView({ block: 'nearest' });
 }
 for (const id of ['relay-compare', 'incident-compare', 'excerpt-compare']) {
@@ -2636,8 +2827,8 @@ $('relay-restart').addEventListener('click', () => {
   const r = game.run;
   if (!canStartBackup(r)) return;
   const position = incidentPosition();
-  if (position && (position.userPaused || !r.incidentPreviousCheckpoint)
-    && (position.phase !== 'answer' || position.seconds > .05)) {
+  if (r.incidentManualCheckpoint) r.incidentPreviousCheckpoint = r.incidentManualCheckpoint;
+  else if (position && !r.incidentPreviousCheckpoint && (position.phase !== 'answer' || position.seconds > .05)) {
     r.incidentPreviousCheckpoint = position;
   }
   r.incidentCheckpoint = null;
@@ -2738,6 +2929,71 @@ $('prevention-backup').addEventListener('click', () => {
   primaryAction()?.focus({ preventScroll: true });
 });
 
+function endingRecordClips(kind, entry) {
+  if (kind === 'held') {
+    const notice = entry?.briefed ? EXPLAINED_ENDINGS.held : ENDINGS.held;
+    return [
+      ['endingRecordNotice', notice.clip, t(notice.caption)],
+      ['endingRecordStudent', 'holdStudent', t('holdStudentCaption')],
+      ['endingRecordReply', RESULT_SCENES.held.clip, t('holdAnswerCaption')],
+    ];
+  }
+  const announcement = WINNER_ANNOUNCEMENTS[kind];
+  const reactions = WINNER_REACTIONS[kind];
+  return [
+    ['endingRecordAnnouncement', announcement.clip, t(announcement.caption)],
+    ['endingRecordReaction', reactions.clip, t(reactions.winningLine) + '\n' + t(reactions.otherLine)],
+  ];
+}
+
+function renderEndingRecord(kind) {
+  const entry = game.endingRecords[kind];
+  const record = node('section', '', 'ending-record');
+  const summary = { clean: 'endingRecordClean', backup: 'endingRecordBackup', held: 'endingRecordHeld' }[kind];
+  const caption = node('p', '', 'ending-record-caption');
+  caption.setAttribute('role', 'status');
+  const controls = node('div', '', 'end-actions');
+  for (const [label, clip, subtitle] of endingRecordClips(kind, entry)) {
+    const button = node('button', t(label), 'utility');
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      caption.textContent = subtitle;
+      if (!stopRecording(button, true)) playAudio(clip, true, null, { button, keepIncident: true });
+    });
+    controls.append(button);
+  }
+  record.append(node('p', entry ? t('endingRecordRound', entry.loop, clock(entry.minute)) : t('endingRecordEarlier'), 'ending-record-round'),
+    node('h3', t(ENDINGS[kind].title)), node('p', t(entry?.decision || summary)),
+    node('strong', t('publicScoreLabel') + ' · ' + scoreLine(kind)), controls, caption);
+  return record;
+}
+
+function openEndingRecords(event) {
+  if (!game.unlocked.length || endingScene || game.run.handoffPending || document.querySelector('dialog[open]')) return;
+  endingRecordsReturn = { opener: event.currentTarget, scroll: window.scrollY };
+  $('menu').open = false;
+  if (!pauseIncident()) stopAudio();
+  $('ending-records-list').replaceChildren(...Object.keys(LOOP_GOALS).filter((kind) => game.unlocked.includes(kind)).map(renderEndingRecord));
+  $('ending-records').showModal();
+  $('ending-records-close').focus({ preventScroll: true });
+}
+
+$('menu-ending-records').addEventListener('click', openEndingRecords);
+$('ending-records-open').addEventListener('click', openEndingRecords);
+$('ending-records-close').addEventListener('click', () => $('ending-records').close());
+$('ending-records').addEventListener('close', () => {
+  if ($('ending-records').open) return;
+  stopAudio(true);
+  resumeIncident();
+  const returnTo = endingRecordsReturn;
+  endingRecordsReturn = null;
+  if (!returnTo) return;
+  if (returnTo.opener === $('menu-ending-records')) $('menu').open = true;
+  window.scrollTo({ top: returnTo.scroll, behavior: 'instant' });
+  if (returnTo.opener === $('ending-records-open')) revealPanel($('ending-actions'));
+  returnTo.opener.focus({ preventScroll: true });
+});
+
 function renderEpilogue() {
   $('epilogue-view').dataset.shot = epilogueScene;
   $('epilogue-clock').textContent = epilogueScene === 'forward' ? '12:41' : '12:40';
@@ -2753,7 +3009,7 @@ function openEpilogue() {
   if (!epilogueUnlocked() || endingScene || (!run.outcome && run.elapsed !== 0)) return;
   $('menu').open = false;
   stopAudio();
-  epilogueScene = 'record';
+  epilogueScene = game.epilogueProgress;
   renderEpilogue();
   $('epilogue').showModal();
 }
@@ -2764,12 +3020,15 @@ $('epilogue-advance').addEventListener('click', () => {
   if (!$('epilogue').open || epilogueScene === 'forward') return;
   if (epilogueScene === 'record') {
     epilogueScene = 'archive';
+    game.epilogueProgress = epilogueScene;
+    save();
     renderEpilogue();
     playAudio('epilogueSave');
     return;
   }
   epilogueScene = 'forward';
   game.epilogueSeen = true;
+  game.epilogueProgress = 'record';
   save();
   renderEpilogue();
   playAudio('epilogueClock');
@@ -2823,12 +3082,15 @@ $('replay-return').addEventListener('click', () => {
 $('ending-resume')?.addEventListener('click', () => {
   const scene = endingScene;
   if (!scene?.paused) return;
+  if (scene.beat === 'announce') { resumeWinnerAnnouncement(scene); return; }
   scene.paused = false;
   const resume = {
-    announce: beginWinnerAnnouncement, winnerReaction: showWinnerReactions,
     notice: playHoldNotice, received: showHoldReceipts, heldAnswer: showHoldAnswer,
   };
   resume[scene.beat](scene);
+});
+$('ending-restart').addEventListener('click', () => {
+  if (endingScene?.paused && endingScene.beat === 'announce') beginWinnerAnnouncement(endingScene);
 });
 $('ending-skip').addEventListener('click', () => {
   const scene = endingScene;
@@ -2920,7 +3182,22 @@ renderLanguage();
 function rememberListeningPositions() {
   rememberIncident();
   rememberJournalTrack();
+  if (game.run.handoffPending && handoffPlayback?.player && !handoffWaiting) {
+    const seconds = handoffPlayback.player.currentTime;
+    if (seconds > 0) {
+      game.run.handoffCheckpoint = seconds;
+      save();
+    }
+  }
   if (endingScene?.replay) rememberArchive(endingScene);
+  else if (endingScene?.beat === 'announce' && !endingScene.paused) {
+    const seconds = endingScene.announcementPlayer?.currentTime ?? 0;
+    if (seconds > 0) {
+      endingScene.announcementSeconds = Math.min(seconds, WINNER_ANNOUNCEMENTS[endingScene.kind].duration);
+      checkpointEnding(endingScene);
+      save();
+    }
+  }
 }
 window.addEventListener('pagehide', rememberListeningPositions);
 document.addEventListener('visibilitychange', () => {
@@ -2931,6 +3208,9 @@ if (mobileActions && typeof ResizeObserver === 'function') new ResizeObserver(up
 if (game.run.endingCheckpoint && $('ending-resume')) {
   const checkpoint = game.run.endingCheckpoint;
   endingScene = { kind: game.run.outcome, ...checkpoint, timers: [], paused: checkpoint.beat !== 'winnerReaction' };
+  if (checkpoint.beat === 'announce') {
+    endingScene.winnerNameSpoken = (checkpoint.announcementSeconds ?? 0) >= WINNER_ANNOUNCEMENTS[endingScene.kind].nameAt;
+  }
   render();
   if (endingScene.paused) $('ending-resume').focus();
   else {
@@ -2959,5 +3239,4 @@ if (game.run.endingCheckpoint && $('ending-resume')) {
 }
 if (showingAnnouncementPrep(game.run)) revealPanel($('announcement-check'), true);
 save();
-if (game.run.handoffPending && game.seen) playHandoffNotice(game.run);
 if (!game.seen) openIntro();

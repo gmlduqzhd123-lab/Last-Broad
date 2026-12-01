@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=31">
-  <script defer src="./school-copy.js?v=31"></script>
-  <script defer src="./school.js?v=31"></script>
+  <link rel="stylesheet" href="./school.css?v=32">
+  <script defer src="./school-copy.js?v=32"></script>
+  <script defer src="./school.js?v=32"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -42,6 +42,7 @@
           <div class="menu-items">
             <button class="utility" id="language" type="button"></button>
             <button class="utility" id="replay-intro" type="button" data-t="replayIntro">오프닝 다시 보기</button>
+            <button class="utility" id="menu-ending-records" type="button" data-t="endingRecords" aria-haspopup="dialog" hidden>결말 기록</button>
             <button class="utility" id="menu-epilogue" type="button" aria-haspopup="dialog" hidden>12:41 후일담 보기</button>
           </div>
         </details>
@@ -154,7 +155,10 @@
             <p id="scene-line" role="status"></p>
             <p id="relay-jiu" data-t="relayJiu" hidden>지우 “새 문제는 12:39까지야. 방송은 내가 맡을게.”</p>
           </div>
-          <button class="utility" id="handoff-skip" type="button" data-t="handoffSkip" aria-describedby="scene-line" hidden>안내 건너뛰기</button>
+          <div class="handoff-controls" id="handoff-controls" hidden>
+            <button class="primary" id="handoff-resume" type="button" aria-describedby="scene-line" hidden>방송 이어 듣기</button>
+            <button class="utility" id="handoff-skip" type="button" data-t="handoffSkip" aria-describedby="scene-line">안내 건너뛰기</button>
+          </div>
           <p id="handoff-student" class="pre-broadcast-line" data-t="handoffStudent" role="status" hidden></p>
           <p id="fast-wait-summary" class="pre-broadcast-line" data-t="fastWaitSummary" role="status" hidden></p>
           <p id="pre-broadcast-line" class="pre-broadcast-line" role="status" hidden></p>
@@ -265,8 +269,9 @@
             </div>
           </div>
           <div class="ending-resume" id="ending-resume-panel" hidden>
-            <p data-t="endingResumePrompt">저장한 장면의 처음부터 이어볼 수 있어요.</p>
+            <p id="ending-resume-copy">저장한 장면의 처음부터 이어볼 수 있어요.</p>
             <button class="primary" id="ending-resume" type="button" data-t="endingResume">이어서 보기</button>
+            <button class="utility" id="ending-restart" type="button" data-t="endingRestart" hidden>발표 처음부터</button>
           </div>
           <p id="ending-caption" role="status"><span id="ending-caption-line"></span></p>
           <div id="relay-ending-rooms" hidden></div>
@@ -293,6 +298,7 @@
           </div>
           <div class="end-actions" id="ending-actions">
             <button class="primary" id="rewind" type="button" data-t="rewind">12:32로 되감기</button>
+            <button class="utility" id="ending-records-open" type="button" data-t="endingRecords" aria-haspopup="dialog" hidden>결말 기록</button>
             <button class="utility" id="end-replay" type="button" data-t="replayEnding">결말 음성 듣기</button>
             <button class="utility" id="replay-scene-audio" type="button" hidden>발표 재생</button>
             <button class="utility" id="replay-scene-restart" type="button" data-t="archiveRestart" hidden>이 장면 처음부터</button>
@@ -347,6 +353,14 @@
     </div>
   </dialog>
 
+  <dialog id="ending-records" aria-labelledby="ending-records-title">
+    <div class="dialog-heading">
+      <h2 id="ending-records-title" data-t="endingRecords">결말 기록</h2>
+      <button class="utility" id="ending-records-close" type="button" data-t="close">닫기</button>
+    </div>
+    <div class="dialog-body ending-records-list" id="ending-records-list"></div>
+  </dialog>
+
   <dialog id="journal" aria-labelledby="journal-title">
     <div class="dialog-heading"><div><h2 id="journal-title" data-t="journalTitle">방송 수첩</h2><p id="journal-clock-note" data-t="journalPause">수첩을 보는 동안 방송 시계가 멈춥니다.</p><p class="dialog-pause" id="journal-dialog-pause" data-t="dialogIncidentPaused" hidden>12:36 대사 일시정지</p></div><button class="utility" id="journal-close" type="button" data-t="close">닫기</button></div>
     <div class="dialog-body">
@@ -357,6 +371,7 @@
         <div class="compare-result" id="compare-result" hidden>
           <p id="compare-feedback" role="status" tabindex="-1"></p>
           <p id="compare-pair" class="compare-pair" hidden></p>
+          <div class="compare-relisten" id="compare-relisten" hidden></div>
           <div class="relay-journal-guide" id="relay-journal-guide" hidden>
             <p data-t="relayKeepBackup">이번 회차에는 두 교실로 돌아가 예비 문제를 진행할 수 있어요.</p>
             <p><strong data-t="relayNextTurn">다음 회차</strong> <span id="relay-next-plan"></span></p>
@@ -394,7 +409,10 @@
       </section>
     </div>
     <div class="journal-caption" id="journal-caption" role="group" aria-labelledby="journal-caption-source">
-      <p id="journal-caption-source" data-t="journalCaptionTitle">녹음 자막</p>
+      <div class="journal-caption-meta">
+        <p id="journal-caption-source" data-t="journalCaptionTitle">녹음 자막</p>
+        <span id="journal-caption-time" hidden></span>
+      </div>
       <p id="journal-caption-text" role="status" tabindex="0" data-t="journalCaptionPrompt">들을 녹음을 선택하세요.</p>
       <div class="journal-caption-actions">
         <button class="utility" id="journal-transport" type="button" data-t="journalAudioStart" aria-describedby="journal-caption-source" disabled>듣기</button>
@@ -429,6 +447,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v31.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v32.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>
