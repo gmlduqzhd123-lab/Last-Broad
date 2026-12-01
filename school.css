@@ -200,6 +200,10 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
 .queue-files dt { color: var(--mint); font-size: .81rem; line-height: 1.25; }
 .queue-files dd { margin: 0; font-size: .88rem; line-height: 1.35; }
 .queue-files dd strong, .queue-files dd time { display: block; }
+#queue-prevention .prevention-plan { margin: 8px 0 0; padding: 6px 8px; }
+#queue-prevention .prevention-warning { margin-top: 0; }
+#queue-prevention .prevention-items { display: none; }
+#queue-prevention #prevention-budget { color: var(--paper); font-weight: 500; }
 .queue-bulletin { margin-top: 5px; color: var(--mint); font-size: .86rem; }
 .queue-bulletin summary { cursor: pointer; width: fit-content; min-height: 44px; padding-block: 10px; }
 .opening-record { max-width: 60ch; display: grid; gap: 6px; margin-top: 9px; padding: 8px; border-inline-start: 2px solid var(--mint); border-radius: 5px; background: #17232b; font-size: .9rem; }

@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=35">
-  <script defer src="./school-copy.js?v=35"></script>
-  <script defer src="./school.js?v=35"></script>
+  <link rel="stylesheet" href="./school.css?v=36">
+  <script defer src="./school-copy.js?v=36"></script>
+  <script defer src="./school.js?v=36"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -101,7 +101,7 @@
         <div class="prevention-warning" id="prevention-warning" hidden>
           <div>
             <p id="prevention-budget" role="status"></p>
-            <p data-t="preventionBackupHint">12:36에 지우에게 방송을 맡기고 선생님에게 예비 문제를 받아요.</p>
+            <p id="prevention-backup-hint" data-t="preventionBackupHint">12:36에 지우에게 방송을 맡기고 선생님에게 예비 문제를 받아요.</p>
           </div>
           <button class="primary" id="prevention-backup" type="button" data-t="preventionBackup">예비 문제로 수습</button>
         </div>
@@ -116,7 +116,7 @@
             <p class="public-score"><span data-t="publicScoreLabel">공개 점수</span> <strong id="scoreboard"></strong></p>
           </div>
           <p id="public-score-pending" data-t="publicPending" hidden>교실 점수판 · 발표 대기</p>
-          <h1 id="game-title">결승 방송을 준비한다</h1>
+          <h1 id="game-title" tabindex="-1">결승 방송을 준비한다</h1>
           <section class="relay-incident" id="relay-incident" aria-labelledby="relay-answer" hidden>
             <div class="relay-voice">
               <p class="relay-feed" id="relay-feed" data-phase="answer"><i aria-hidden="true"></i><span id="relay-feed-label">두 교실 스피커 · 송출 중</span></p>
@@ -161,6 +161,7 @@
             <p id="scene-line" role="status"></p>
             <p id="relay-jiu" data-t="relayJiu" hidden>지우 “새 문제는 12:39까지야. 방송은 내가 맡을게.”</p>
           </div>
+          <div id="queue-prevention"></div>
           <details class="queue-bulletin" id="queue-bulletin" hidden>
             <summary id="queue-bulletin-label"></summary>
             <p id="queue-bulletin-copy"></p>
@@ -464,6 +465,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v35.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v36.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>

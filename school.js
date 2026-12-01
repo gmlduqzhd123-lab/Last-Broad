@@ -1375,7 +1375,10 @@ function step(message, apply = null, outcome = '', minutes = 1) {
   render();
   if (showingAnnouncementPrep(r)) revealPanel($('announcement-check'), true);
   if (gradingQuiz()) focusGradeCard();
-  else primaryAction()?.focus({ preventScroll: true });
+  else if (lateQueueInspection()) {
+    revealPanel($('scene'));
+    $('game-title').focus({ preventScroll: true });
+  } else primaryAction()?.focus({ preventScroll: true });
 }
 
 function rewind(reason = '', goal = '') {
@@ -1422,6 +1425,8 @@ const retryEnvelopeAirtime = () => ['logBackupAirtimeMissed', 'logBackupVoluntar
 const openingTurn = () => game.loop === 1 && game.run.elapsed === 0 && !game.run.outcome;
 const openingMicTest = () => game.loop === 1 && game.run.elapsed === 1 && game.run.message === 'micMessage'
   && !game.run.mic && !known('schedule');
+const lateQueueInspection = () => !game.run.outcome && game.run.elapsed === CUE_TIME - 1
+  && game.run.message === 'scheduleMessage';
 const missingEndingGoals = () => Object.keys(LOOP_GOALS).filter((goal) => !game.unlocked.includes(goal));
 
 function recommendedGoal() {
@@ -1627,7 +1632,7 @@ function renderChoices() {
   if (goal && goal !== 'clean' && !r.queued && !r.leaked && choices[0]?.id !== 'waitUntilLeak') {
     priority = r.mic && r.room === 'studio' ? 'mute' : 'advance';
   }
-  if (preventionIsShort()) priority = 'advance';
+  if (preventionIsShort()) priority = lateQueueInspection() && !known('practice') ? 'practice' : 'advance';
   else if (showingPreventionPlan() && r.elapsed <= CUE_TIME - 2 && known('mic') && !known('proof')) {
     priority = !known('schedule') ? 'schedule' : !known('practice') ? 'practice' : priority;
   }
@@ -1898,10 +1903,11 @@ function renderRelayScore(published, replay) {
   if ($('relay-score-value').textContent !== value) $('relay-score-value').textContent = value;
 }
 
-function queueFilePair() {
+function queueFilePair(liveQueue = false) {
   const figure = node('figure', '', 'queue-files');
   const files = node('dl');
-  for (const [status, label, savedAt] of [['queueScheduled', 'queueMorningTime', '08:41'], ['queueOther', 'queueNoonTime', '12:24']]) {
+  const scheduled = liveQueue ? 'queueAirs' : 'queueScheduled';
+  for (const [status, label, savedAt] of [[scheduled, 'queueMorningTime', '08:41'], ['queueOther', 'queueNoonTime', '12:24']]) {
     const group = node('div');
     const details = node('dd');
     const time = node('time', t(label));
@@ -1945,7 +1951,7 @@ function renderScene(live = liveEndingView()) {
   const queueFiles = $('queue-files');
   const inspectQueue = Boolean(queueFiles) && !live && !r.outcome && r.message === 'scheduleMessage';
   if (queueFiles) queueFiles.hidden = !inspectQueue;
-  if (inspectQueue) queueFiles.replaceChildren(queueFilePair());
+  if (inspectQueue) queueFiles.replaceChildren(queueFilePair(r.elapsed < CUE_TIME));
   const heading = live?.title ?? (r.outcome ? 'sceneAfterShow' : relay ? 'title' : inspectQueue ? 'scheduleClue'
     : r.leaked ? r.assigned ? 'sceneBackup' : 'sceneAfterLeak'
       : r.elapsed >= CUE_TIME ? 'sceneFinalLive'
@@ -2096,15 +2102,18 @@ function renderPreventionPlan() {
   const show = showingPreventionPlan();
   const onTime = game.run.elapsed <= CUE_TIME - 2;
   const short = preventionIsShort();
+  const queueWarning = short && lateQueueInspection();
   const plan = $('prevention-plan');
-  const home = $(mobileClock.matches ? 'mobile-status' : 'prevention-home');
+  const home = $(queueWarning ? 'queue-prevention' : mobileClock.matches ? 'mobile-status' : 'prevention-home');
   if (plan.parentElement !== home) home.append(plan);
   plan.hidden = !show;
   plan.dataset.short = String(short);
   plan.dataset.first = String(game.loop === 1);
   $('prevention-warning').hidden = !short;
-  if (show) text('prevention-deadline', short ? onTime ? 'preventionShort' : 'preventionLate' : 'preventionDeadline');
-  if (short) text('prevention-budget', 'preventionBudget', CUE_TIME - game.run.elapsed, preventionActionCount());
+  if (show) text('prevention-deadline', queueWarning ? 'queueLastAction' : short ? onTime ? 'preventionShort' : 'preventionLate' : 'preventionDeadline');
+  $('prevention-backup-hint').hidden = queueWarning;
+  if (queueWarning) text('prevention-budget', known('practice') ? 'queueBackupTime' : 'queueSaveOriginal');
+  else if (short) text('prevention-budget', 'preventionBudget', CUE_TIME - game.run.elapsed, preventionActionCount());
   for (const id of ['schedule', 'practice']) {
     const slot = $('prevention-' + id + '-action');
     const choice = show && onTime && !short ? $('actions').querySelector(`[data-action="${id}"]`) : null;
@@ -3322,5 +3331,8 @@ if (game.run.endingCheckpoint && $('ending-resume')) {
   render();
 }
 if (showingAnnouncementPrep(game.run)) revealPanel($('announcement-check'), true);
+window.addEventListener('pageshow', () => {
+  if (lateQueueInspection()) revealPanel($('scene'));
+});
 save();
 if (!game.seen) openIntro();

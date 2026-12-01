@@ -7,10 +7,10 @@
   <meta name="description" content="한려 FM 2화. 8분을 되감아 5학년 두 교실에 같은 운동회 장소를 알려 주세요.">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=35">
-  <link rel="stylesheet" href="./episode-2.css?v=35">
-  <script defer src="./episode-2-copy.js?v=35"></script>
-  <script defer src="./episode-2.js?v=35"></script>
+  <link rel="stylesheet" href="./school.css?v=36">
+  <link rel="stylesheet" href="./episode-2.css?v=36">
+  <script defer src="./episode-2-copy.js?v=36"></script>
+  <script defer src="./episode-2.js?v=36"></script>
   <title>한려 FM 2화 · 운동회 장소가 두 곳으로 방송됐다</title>
 </head>
 <body class="field-day">
@@ -40,7 +40,10 @@
         </button>
       </div>
       <div class="track" id="field-track" aria-hidden="true"></div>
-      <p id="field-clock-label" data-field-t="departure">08:40 · 두 교실 출발</p>
+      <div class="field-clock-foot">
+        <p id="field-clock-label" data-field-t="departure">08:40 · 두 교실 출발</p>
+        <button class="utility" type="button" id="field-goal-open" hidden data-field-t="openRemainingGoal">남은 결말 보기</button>
+      </div>
     </section>
 
     <div class="field-layout">
@@ -63,9 +66,13 @@
             </div>
           </figure>
           <div class="field-story">
-            <p id="field-story" role="status"></p>
+            <div class="field-story-copy">
+              <p id="field-live-status" hidden></p>
+              <p id="field-story" role="status"></p>
+            </div>
             <button class="utility" id="field-voice" type="button" hidden data-field-t="listen">음성 듣기</button>
           </div>
+          <button class="utility" id="field-live-advance" type="button" hidden></button>
         </div>
         <section class="field-result" id="field-result" aria-labelledby="field-result-title" hidden>
           <div class="field-result-title">
@@ -73,6 +80,7 @@
             <p id="field-cleared"></p>
           </div>
           <p id="field-result-story"></p>
+          <ul id="field-reconstructed-predictions" aria-label="내 예상과 재현 결과" hidden></ul>
           <p class="field-recap"><strong data-field-t="yourChoice">이번 선택</strong> <span id="field-result-choice"></span></p>
           <p class="field-recap"><strong id="field-result-next-label" data-field-t="tryNext">다음에 해 볼 행동</strong> <span id="field-result-next"></span></p>
           <ul class="field-outcomes" id="field-outcomes"></ul>
@@ -90,10 +98,47 @@
           <p id="field-phase" role="status"></p>
         </div>
         <div class="field-action-list" id="field-action-list"></div>
+        <form id="field-predict-form" hidden>
+          <fieldset class="field-prediction" aria-describedby="field-blue-said">
+            <legend data-field-t="predictBlue">파랑 반 · 08:31 안내</legend>
+            <p id="field-blue-said" data-field-t="predictBlueClue">“5학년은 운동장으로 모여 주세요.”</p>
+            <div class="field-prediction-options">
+              <label><input type="radio" name="blue" value="yard" required> <span data-field-t="venueYard">운동장</span></label>
+              <label><input type="radio" name="blue" value="gym" required> <span data-field-t="venueGym">체육관</span></label>
+              <label><input type="radio" name="blue" value="wait" required> <span data-field-t="predictWait">교실 대기</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="field-prediction" aria-describedby="field-yellow-said">
+            <legend data-field-t="predictYellow">노랑 반 · 08:32 담임 안내</legend>
+            <p id="field-yellow-said" data-field-t="predictYellowClue">“체육관으로 바뀔 수도 있어요. 최종 방송을 기다려요.”</p>
+            <div class="field-prediction-options">
+              <label><input type="radio" name="yellow" value="yard" required> <span data-field-t="venueYard">운동장</span></label>
+              <label><input type="radio" name="yellow" value="gym" required> <span data-field-t="venueGym">체육관</span></label>
+              <label><input type="radio" name="yellow" value="wait" required> <span data-field-t="predictWait">교실 대기</span></label>
+            </div>
+          </fieldset>
+          <button class="primary" id="field-predict-go" type="submit" disabled data-field-t="predictScene">08:40 출발 재현 보기</button>
+        </form>
       </section>
     </div>
     <noscript><p>게임을 플레이하려면 브라우저의 JavaScript를 켜 주세요.</p></noscript>
   </main>
+
+  <dialog id="field-goal-dialog" aria-labelledby="field-goal-dialog-title">
+    <div class="dialog-heading">
+      <div>
+        <h2 id="field-goal-dialog-title" data-field-t="openRemainingGoal">남은 결말 보기</h2>
+        <p id="field-goal-dialog-question"></p>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <p data-field-t="goalResetHelp">되감으면 이번 회차는 08:32부터 다시 시작해요. 수첩의 단서와 본 결말은 남아요.</p>
+    </div>
+    <form method="dialog" class="dialog-actions">
+      <button class="utility" value="cancel" autofocus data-field-t="goalContinue">이번 회차 계속</button>
+      <button class="primary" id="field-goal-confirm" value="rewind" data-field-t="goalReset">목표를 정하고 되감기</button>
+    </form>
+  </dialog>
 
   <dialog id="field-notebook" aria-labelledby="field-notebook-title">
     <div class="dialog-heading">
@@ -105,6 +150,7 @@
       <blockquote id="field-notebook-question" hidden>
         <strong id="field-question-label"></strong>
         <p id="field-question-text"></p>
+        <button class="utility" type="button" id="field-question-voice"></button>
       </blockquote>
       <details id="field-comparison" class="field-comparison">
         <summary data-field-t="compareDocuments">칠판 장소표와 최종 공지 대조</summary>
@@ -126,6 +172,7 @@
   <dialog id="field-send" aria-labelledby="field-send-title">
     <div class="dialog-heading">
       <div><h2 id="field-send-title" data-field-t="sendTitle">두 교실에 안내 방송</h2>
+        <p id="field-send-deadline" data-field-t="lastBudget" hidden>08:39 · 남은 1행동</p>
         <p data-field-t="sendHelp">장소와 방송의 근거를 고르세요. 방송에 1행동을 씁니다.</p></div>
     </div>
     <form id="field-send-form">
@@ -143,6 +190,7 @@
         <dl class="field-send-evidence" id="field-send-evidence" hidden></dl>
       </div>
       <div class="dialog-actions">
+        <p id="field-send-risk" data-field-t="sendLastRisk" role="status" hidden></p>
         <button class="utility" id="field-send-close" type="button" data-field-t="back">돌아가기</button>
         <button class="primary" id="field-send-go" type="submit" data-field-t="sendGo">두 교실에 송출</button>
       </div>

@@ -23,7 +23,14 @@
 .field-clock time { color: var(--gold); font: 800 clamp(1.4rem, 4vw, 2rem)/1 var(--mono); }
 .field-clock[data-urgent="true"] time { color: var(--red); }
 #field-budget, #field-clock-label { color: var(--mint); font-size: .83rem; line-height: 1.2; }
-#field-clock-label { grid-column: 1 / -1; }
+.field-clock-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 8px;
+}
+#field-goal-open { flex-shrink: 0; padding-inline: 8px; font-size: .82rem; }
 .field-clock .track .deadline { background: var(--red); }
 
 .field-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(285px, 1fr); gap: 12px; align-items: start; }
@@ -56,10 +63,13 @@
   line-height: 1.25;
 }
 #field-yellow-status { border-color: #f5cb7855; }
-.field-rooms[data-speaker="blue"] #field-blue-status { border-color: #a6d8f5; }
-.field-rooms[data-speaker="yellow"] #field-yellow-status { border-color: var(--gold); }
+.field-rooms:is([data-speaker="blue"], [data-speaker="both"]) #field-blue-status { border-color: #a6d8f5; }
+.field-rooms:is([data-speaker="yellow"], [data-speaker="both"]) #field-yellow-status { border-color: var(--gold); }
 .field-story { display: flex; align-items: start; gap: 6px 9px; padding-top: 8px; }
+.field-story-copy { flex: 1; min-width: 0; }
 .field-story p { flex: 1; font-size: .95rem; line-height: 1.42; }
+#field-live-status { color: var(--gold); font-weight: 700; margin-bottom: 3px; }
+#field-live-advance { margin-top: 6px; min-height: 44px; }
 #field-voice { flex-shrink: 0; padding-inline: 8px; font-size: .78rem; }
 
 .field-action-heading h2 { font-size: 1.12rem; }
@@ -90,6 +100,24 @@
 .field-outcomes [data-seen="true"] { color: var(--mint); border-color: #82cab690; }
 .field-result-actions { justify-content: start; }
 #field-goal-start { flex: 1 0 100%; }
+#field-reconstructed-predictions {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: grid;
+  gap: 5px;
+}
+#field-reconstructed-predictions li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  padding: 5px 8px;
+  border-inline-start: 3px solid #a6d8f5;
+  border-radius: 6px;
+  background: var(--deep);
+  font-size: .88rem;
+}
+#field-reconstructed-predictions li[data-room="yellow"] { border-color: var(--gold); }
 
 .field-day dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
 .field-day dialog .dialog-heading { flex-shrink: 0; }
@@ -98,6 +126,7 @@
 #field-notebook-question { margin: 0 0 8px; padding: 5px 9px; border-inline-start: 3px solid #a6d8f5; background: var(--deep); }
 #field-notebook-question[data-speaker="yellow"] { border-color: var(--gold); }
 #field-notebook-question strong { color: var(--muted); font-size: .78rem; }
+#field-question-voice { min-height: 44px; margin-top: 3px; }
 #field-question-text { margin-top: 2px; font-size: .9rem; line-height: 1.35; }
 #field-last-turn { flex-shrink: 0; padding: 8px 12px; border-top: 1px solid var(--gold); background: var(--panel); }
 #field-last-budget { font-size: .94rem; color: var(--gold); }
@@ -117,7 +146,15 @@
 #field-compare-next { margin: 0 8px 8px; }
 .field-note-status { color: var(--gold) !important; font-size: .78rem !important; }
 #field-send-form { min-height: 0; display: flex; flex-direction: column; }
-#field-send .dialog-actions { flex-shrink: 0; border-top: 1px solid var(--line); }
+#field-send .dialog-actions { flex-shrink: 0; flex-wrap: wrap; border-top: 1px solid var(--line); }
+#field-send-deadline, #field-send-risk { color: var(--gold); font-weight: 700; }
+#field-send .dialog-heading #field-send-deadline { color: var(--gold); }
+#field-send-risk { flex: 1 0 100%; font-size: .84rem; line-height: 1.32; text-align: start; }
+@media (max-width: 420px) {
+  #field-send .dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #field-send .dialog-actions button { padding-inline: 5px; font-size: .88rem; }
+  #field-send-risk { grid-column: 1 / -1; }
+}
 .field-send-body { display: grid; align-content: start; gap: 10px; }
 .field-venue { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0; padding: 0; border: 0; }
 .field-venue legend, .field-reference span { margin-bottom: 6px; font-weight: 700; }
@@ -131,6 +168,34 @@
 .field-send-evidence dd { margin: 3px 0 8px; color: var(--paper); font-size: .86rem; }
 .field-send-evidence dd:last-child { margin-bottom: 0; }
 #field-send-message { color: var(--gold); font-size: .86rem; }
+#field-predict-form { display: grid; gap: 6px; margin-top: 5px; }
+.field-prediction {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 5px 6px 6px;
+  border: 1px solid #a6d8f5;
+  border-radius: 7px;
+  background: var(--deep);
+}
+.field-prediction + .field-prediction { border-color: var(--gold); }
+.field-prediction legend { padding-inline: 4px; font-size: .86rem; font-weight: 700; }
+.field-prediction p { margin-bottom: 4px; font-size: .88rem; line-height: 1.35; word-break: keep-all; }
+.field-prediction-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.field-prediction-options label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: .83rem;
+  line-height: 1.2;
+}
+.field-prediction-options label:has(:checked) { border-color: var(--gold); background: var(--panel); }
+.field-prediction-options input { flex: none; margin: 0; accent-color: var(--gold); }
+.field-prediction-options label, #field-predict-go { min-height: 44px; }
 
 @media (max-width: 700px) {
   .field-day main { padding-top: 6px; }
@@ -154,6 +219,8 @@
   .field-action { padding: 5px 8px; }
   .field-action strong { font-size: .89rem; }
   .field-result-actions > * { flex: 1 1 auto; text-align: center; }
+  .field-day[data-field-predict="true"] :is(.field-title-row, .field-rooms) { display: none; }
+  #field-goal-open { font-size: .76rem; }
   .field-day dialog .dialog-heading, .field-day dialog .dialog-body { padding: 9px; }
   .field-day dialog .dialog-heading h2 { font-size: 1.1rem; }
 }
