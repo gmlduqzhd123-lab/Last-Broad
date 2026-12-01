@@ -5,7 +5,7 @@ const CUE_TIME = 4;
 const INTRO_LENGTH = 20000;
 const SAVE_KEY = 'hallyeo-fm-quiz-final-v1';
 const AUDIO = {
-  future: 'future-review', opening: 'opening', leak: 'answer', door: 'door',
+  future: 'future-review', opening: 'opening-question', leak: 'answer', door: 'door',
   question: 'question', hold: 'hold-reason', backup: 'backup', clean: 'clean', student: 'student', deadline: 'deadline-v6',
   handoffLive: 'handoff-live', handoffLiveKnown: 'handoff-live-known', holdKnown: 'hold-reason-known',
   yellowReply: 'yellow-reply',
@@ -1419,6 +1419,8 @@ function rewind(reason = '', goal = '') {
 
 const retryEnvelopeAirtime = () => ['logBackupAirtimeMissed', 'logBackupVoluntaryRewind', 'logBackupEnvelopeRewind'].includes(game.previous?.text);
 const openingTurn = () => game.loop === 1 && game.run.elapsed === 0 && !game.run.outcome;
+const openingMicTest = () => game.loop === 1 && game.run.elapsed === 1 && game.run.message === 'micMessage'
+  && !game.run.mic && !known('schedule');
 const missingEndingGoals = () => Object.keys(LOOP_GOALS).filter((goal) => !game.unlocked.includes(goal));
 
 function recommendedGoal() {
@@ -1650,9 +1652,13 @@ function renderChoices() {
   }));
   const announce = actionButton('announce');
   if (announce && showingAnnouncementPrep(r)) announcementAction.append(announce);
-  if (openingTurn() && openingAction) {
-    const mute = $('actions').querySelector('[data-action="mute"]');
-    if (mute) openingAction.append(mute);
+  const openingChoice = openingTurn() ? 'mute' : openingMicTest() ? 'schedule' : '';
+  if (openingChoice && openingAction) {
+    const button = actionButton(openingChoice);
+    if (button) {
+      button.setAttribute('aria-describedby', 'scene-line opening-record-copy');
+      openingAction.append(button);
+    }
   }
 }
 
@@ -1926,6 +1932,8 @@ function renderScene(live = liveEndingView()) {
   $('scoreboard').textContent = scoreLine(published || replay ? r.outcome : '');
   $('public-score-pending').hidden = !r.checked || Boolean(r.outcome && (published || replay));
   if (relay) renderIncidentCaptions(checkpoint);
+  else if (openingTurn()) $('scene-line').textContent = t('present') + ' ' + t('opening');
+  else if (openingMicTest()) text('scene-line', 'openingMicReply');
   else text('scene-line', paused ? 'endingPaused' : live ? live.line
     : r.outcome ? RESULT_SCENES[r.outcome].text : r.swapBriefPending ? 'swapBriefScene' : r.queued && r.elapsed === CUE_TIME ? 'questionClip'
       : leadIn && waiting ? leadIn.caption
@@ -1977,7 +1985,9 @@ function renderScene(live = liveEndingView()) {
         : r.leaked ? r.leakMicOff ? 'cueOff' : 'cueOn'
           : r.queued ? r.swapBriefPending ? 'cueSwapped' : pendingQuestion ? 'questionDeliveryCue' : r.elapsed >= CUE_TIME ? 'questionDeliveredCue' : 'cueSwapped' : 'cuePending'), clock(r.elapsed));
   const openingRecord = openingTurn();
-  $('opening-record').hidden = !openingRecord;
+  const micTest = openingMicTest();
+  $('opening-record').hidden = !openingRecord && !micTest;
+  text('opening-record-copy', micTest ? 'openingMicResult' : 'openingRecord');
   const monitorSlot = openingRecord ? $('opening-monitor') ?? $('opening-record') : $('console-monitor');
   if ($('monitor-controls').parentElement !== monitorSlot) monitorSlot.append($('monitor-controls'));
   const monitor = $('monitor');
@@ -3174,7 +3184,7 @@ function closeIntro() {
   cancelAnimationFrame(intro.frame);
   const { replay, shot } = intro;
   intro = null;
-  stopAudio();
+  if (replay || shot.clip !== 'opening') stopAudio();
   game.seen = true;
   save();
   $('intro').close();

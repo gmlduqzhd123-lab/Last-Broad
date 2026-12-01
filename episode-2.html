@@ -7,10 +7,10 @@
   <meta name="description" content="한려 FM 2화. 8분을 되감아 5학년 두 교실에 같은 운동회 장소를 알려 주세요.">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=33">
-  <link rel="stylesheet" href="./episode-2.css?v=33">
-  <script defer src="./episode-2-copy.js?v=33"></script>
-  <script defer src="./episode-2.js?v=33"></script>
+  <link rel="stylesheet" href="./school.css?v=34">
+  <link rel="stylesheet" href="./episode-2.css?v=34">
+  <script defer src="./episode-2-copy.js?v=34"></script>
+  <script defer src="./episode-2.js?v=34"></script>
   <title>한려 FM 2화 · 운동회 장소가 두 곳으로 방송됐다</title>
 </head>
 <body class="field-day">
@@ -74,7 +74,7 @@
           </div>
           <p id="field-result-story"></p>
           <p class="field-recap"><strong data-field-t="yourChoice">이번 선택</strong> <span id="field-result-choice"></span></p>
-          <p class="field-recap"><strong data-field-t="tryNext">다음에 해 볼 행동</strong> <span id="field-result-next"></span></p>
+          <p class="field-recap"><strong id="field-result-next-label" data-field-t="tryNext">다음에 해 볼 행동</strong> <span id="field-result-next"></span></p>
           <ul class="field-outcomes" id="field-outcomes"></ul>
           <div class="field-result-actions">
             <button class="primary" id="field-rewind" type="button" data-field-t="rewind">08:32로 되감기</button>
@@ -101,6 +101,11 @@
       <button class="utility" id="field-notebook-close" type="button" data-field-t="close">닫기</button>
     </div>
     <div class="dialog-body">
+      <details id="field-comparison" class="field-comparison">
+        <summary data-field-t="compareDocuments">칠판 장소표와 최종 공지 대조</summary>
+        <dl id="field-comparison-docs"></dl>
+        <button class="utility" type="button" id="field-compare-next" hidden></button>
+      </details>
       <p id="field-notebook-empty" data-field-t="notebookEmpty">확인한 기록이 여기에 남습니다.</p>
       <ol class="clues" id="field-notes"></ol>
     </div>

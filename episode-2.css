@@ -94,6 +94,16 @@
 .field-day dialog .dialog-heading { flex-shrink: 0; }
 .field-day dialog .dialog-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #field-notebook-empty { color: var(--muted); }
+.field-comparison { margin-bottom: 8px; border: 1px solid #729790; border-radius: 8px; background: #202f35; }
+.field-comparison summary { min-height: 44px; padding: 10px; font-weight: 700; color: var(--mint); cursor: pointer; }
+.field-comparison dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0 8px 8px; }
+.field-comparison dl > div { padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--deep); }
+.field-comparison dt { font-weight: 700; font-size: .9rem; }
+.field-comparison dd { margin: 3px 0 0; font-size: .85rem; line-height: 1.35; overflow-wrap: anywhere; }
+.field-comparison dd:first-of-type { color: var(--mint); font-size: .76rem; }
+.field-comparison [data-state="remembered"] dd:first-of-type { color: var(--gold); }
+.field-comparison [data-state="missing"] dd { color: var(--muted); }
+#field-compare-next { margin: 0 8px 8px; }
 .field-note-status { color: var(--gold) !important; font-size: .78rem !important; }
 #field-send-form { min-height: 0; display: flex; flex-direction: column; }
 #field-send .dialog-actions { flex-shrink: 0; border-top: 1px solid var(--line); }
@@ -135,4 +145,10 @@
   .field-result-actions > * { flex: 1 1 auto; text-align: center; }
   .field-day dialog .dialog-heading, .field-day dialog .dialog-body { padding: 9px; }
   .field-day dialog .dialog-heading h2 { font-size: 1.1rem; }
+}
+@media (max-width: 450px) {
+  .field-comparison dl { grid-template-columns: minmax(0, 1fr); }
+  .field-comparison dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 5px; }
+  .field-comparison dd:first-of-type { margin: 0; text-align: right; }
+  .field-comparison dd:last-child { grid-column: 1 / -1; }
 }
