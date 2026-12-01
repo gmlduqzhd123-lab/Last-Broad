@@ -7,10 +7,10 @@
   <meta name="description" content="한려 FM 2화. 8분을 되감아 5학년 두 교실에 같은 운동회 장소를 알려 주세요.">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=34">
-  <link rel="stylesheet" href="./episode-2.css?v=34">
-  <script defer src="./episode-2-copy.js?v=34"></script>
-  <script defer src="./episode-2.js?v=34"></script>
+  <link rel="stylesheet" href="./school.css?v=35">
+  <link rel="stylesheet" href="./episode-2.css?v=35">
+  <script defer src="./episode-2-copy.js?v=35"></script>
+  <script defer src="./episode-2.js?v=35"></script>
   <title>한려 FM 2화 · 운동회 장소가 두 곳으로 방송됐다</title>
 </head>
 <body class="field-day">
@@ -77,6 +77,7 @@
           <p class="field-recap"><strong id="field-result-next-label" data-field-t="tryNext">다음에 해 볼 행동</strong> <span id="field-result-next"></span></p>
           <ul class="field-outcomes" id="field-outcomes"></ul>
           <div class="field-result-actions">
+            <button class="primary" type="button" id="field-goal-start" aria-describedby="field-result-next" hidden></button>
             <button class="primary" id="field-rewind" type="button" data-field-t="rewind">08:32로 되감기</button>
             <a class="utility episode-link" id="field-result-back" href="./" data-field-t="backOne">1화로 돌아가기</a>
           </div>
@@ -101,14 +102,25 @@
       <button class="utility" id="field-notebook-close" type="button" data-field-t="close">닫기</button>
     </div>
     <div class="dialog-body">
+      <blockquote id="field-notebook-question" hidden>
+        <strong id="field-question-label"></strong>
+        <p id="field-question-text"></p>
+      </blockquote>
       <details id="field-comparison" class="field-comparison">
         <summary data-field-t="compareDocuments">칠판 장소표와 최종 공지 대조</summary>
         <dl id="field-comparison-docs"></dl>
-        <button class="utility" type="button" id="field-compare-next" hidden></button>
+        <div id="field-comparison-action"><button class="utility" type="button" id="field-compare-next" hidden></button></div>
       </details>
       <p id="field-notebook-empty" data-field-t="notebookEmpty">확인한 기록이 여기에 남습니다.</p>
       <ol class="clues" id="field-notes"></ol>
     </div>
+    <section id="field-last-turn" aria-labelledby="field-last-budget" hidden>
+      <h3 id="field-last-budget" data-field-t="lastBudget">08:39 · 남은 1행동</h3>
+      <p id="field-last-cost"></p>
+      <div id="field-last-options">
+        <button class="utility" type="button" id="field-last-hold"></button>
+      </div>
+    </section>
   </dialog>
 
   <dialog id="field-send" aria-labelledby="field-send-title">

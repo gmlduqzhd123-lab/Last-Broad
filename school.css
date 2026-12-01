@@ -192,6 +192,16 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
   body[data-relay="true"] .relay-rooms { height: clamp(144px, calc(100dvh - 430px), 226px); }
 }
 .pre-broadcast-line { max-width: 62ch; margin-top: 6px; padding-inline-start: 8px; border-inline-start: 2px solid var(--mint); color: var(--mint); font-size: .88rem; }
+.queue-files { max-width: 42rem; margin: 5px 0 7px; color: var(--paper); }
+.queue-files > figcaption { font-size: .86rem; font-weight: 700; margin-bottom: 4px; }
+.queue-files dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 0; }
+.queue-files dl > div { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--deep); }
+.queue-files dl > div:first-child { border-color: var(--mint); }
+.queue-files dt { color: var(--mint); font-size: .81rem; line-height: 1.25; }
+.queue-files dd { margin: 0; font-size: .88rem; line-height: 1.35; }
+.queue-files dd strong, .queue-files dd time { display: block; }
+.queue-bulletin { margin-top: 5px; color: var(--mint); font-size: .86rem; }
+.queue-bulletin summary { cursor: pointer; width: fit-content; min-height: 44px; padding-block: 10px; }
 .opening-record { max-width: 60ch; display: grid; gap: 6px; margin-top: 9px; padding: 8px; border-inline-start: 2px solid var(--mint); border-radius: 5px; background: #17232b; font-size: .9rem; }
 #opening-action:empty, #opening-monitor:empty { display: none; }
 #opening-action .action { width: 100%; min-height: 44px; }

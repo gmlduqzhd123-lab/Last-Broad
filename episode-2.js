@@ -12,7 +12,7 @@ const FIELD_NOTES = {
   notice: { title: 'noticeAction', detail: 'noticeDetail', story: 'noticeStory', note: 'noticeNote', evidence: 'noticeEvidence' },
 };
 const FIELD_RESULTS = {
-  unified: { title: 'resultUnified', clip: 'field-confirmed' },
+  unified: { title: 'resultUnified', clip: 'field-confirmed-proof' },
   held: { title: 'resultHeld', clip: 'field-hold' },
   split: { title: 'resultSplit', clip: 'field-split' },
 };
@@ -26,9 +26,14 @@ const FIELD_REPLIES = {
   tentativeCall: { story: 'replyTentativeCall', prompt: 'checkTentativeCall', clip: 'field-tentative-call', speaker: 'yellow' },
 };
 const FIELD_TIPS = ['tryBoard', 'tryNotice', 'tryMatch', 'tryHold', 'tryExplore'];
+const FIELD_GOALS = {
+  unified: { label: 'rewindTogether', question: 'goalTogether', first: 'goalBoardFirst' },
+  held: { label: 'rewindOnHold', question: 'goalOnHold', first: 'goalHoldFirst' },
+  split: { label: 'rewindOriginal', question: 'goalOriginal', first: 'goalBlueFirst' },
+};
 const fieldElement = (id) => document.getElementById(id);
 const fieldTime = (elapsed) => '08:' + (FIELD_START + elapsed);
-const freshFieldRun = () => ({ elapsed: 0, read: [], hold: false, earlierBroadcasts: [], transmission: null, last: '' });
+const freshFieldRun = (goal = '') => ({ elapsed: 0, goal, read: [], hold: false, earlierBroadcasts: [], transmission: null, last: '' });
 
 function normalizeNotes(notes) {
   return Array.isArray(notes) ? [...new Set(notes.filter((note) => Object.hasOwn(FIELD_NOTES, note)))] : [];
@@ -59,13 +64,17 @@ function loadFieldDay() {
     }
     const run = saved.run;
     if (!Number.isInteger(run?.elapsed) || run.elapsed < 0 || run.elapsed > FIELD_LIMIT) return fresh;
+    const read = normalizeNotes(run.read);
     const last = [...Object.keys(FIELD_NOTES), 'hold', 'send', 'wait', 'finish'];
+    if (run.elapsed === FIELD_LIMIT && read.includes('blue') && read.includes('yellow') && !run.hold && !run.transmission) last.push('reconstruct');
     const transmission = normalizeTransmission(run.transmission, run.elapsed);
     const earlierBroadcasts = Array.isArray(run.earlierBroadcasts) && transmission
       ? run.earlierBroadcasts.slice(-LAST_TURN).map((call) => normalizeTransmission(call, transmission.minute)).filter(Boolean) : [];
     fresh.run = {
       elapsed: run.elapsed,
-      read: normalizeNotes(run.read),
+      goal: run.elapsed < FIELD_LIMIT && fresh.endings.length === 2 && Object.hasOwn(FIELD_GOALS, run.goal)
+        && !fresh.endings.includes(run.goal) ? run.goal : '',
+      read,
       hold: run.hold === true,
       earlierBroadcasts,
       transmission,
@@ -105,6 +114,9 @@ const confirmedBroadcast = () => fieldGame.run.transmission?.source === 'officia
   && fieldGame.run.transmission.venue === 'gym' && hasFieldProof();
 const fieldFinished = () => fieldGame.run.elapsed === FIELD_LIMIT;
 const fieldOutcome = () => !fieldFinished() ? '' : confirmedBroadcast() ? 'unified' : fieldGame.run.hold ? 'held' : 'split';
+const missingFieldGoal = () => fieldGame.endings.length === 2
+  ? Object.keys(FIELD_GOALS).find((key) => !fieldGame.endings.includes(key)) : '';
+const isFieldReconstruction = () => fieldGame.run.goal === 'split' || fieldGame.run.last === 'reconstruct';
 
 function fieldReply(venue, source) {
   if (!venue || !source) return null;
@@ -135,6 +147,9 @@ function renderFieldLanguage() {
 
 function fieldStory() {
   const run = fieldGame.run;
+  if (run.last === 'reconstruct') return { story: 'originalScene' };
+  if (run.goal === 'split' && !run.last) return { story: 'originalOpening' };
+  if (run.goal && !run.last) return { story: FIELD_GOALS[run.goal].first };
   if (run.last === 'send' && run.transmission) {
     const reply = fieldReply(run.transmission.venue, run.transmission.source);
     if (reply) return reply;
@@ -208,6 +223,7 @@ function fieldExperiment() {
 
 function fieldEndingStory(outcome) {
   const run = fieldGame.run;
+  if (run.last === 'reconstruct') return 'originalOutcome';
   if (outcome === 'unified') {
     if (run.earlierBroadcasts.some((call) => call.venue === 'yard')) return 'resultCorrectedVenue';
     if (run.earlierBroadcasts.length) return 'resultCorrectedProof';
@@ -234,14 +250,34 @@ function renderFieldResult() {
   const choice = run.hold && outcome !== 'unified' ? transmission ? 'resultSentHeld' : 'resultWaited'
     : transmission ? 'resultSent' : 'resultNoCall';
   const previous = run.earlierBroadcasts.at(-1);
-  const choiceText = previous && transmission
+  let choiceText = previous && transmission
     ? fieldCopy('resultChangedCall', fieldTime(previous.minute), fieldCopy(FIELD_VENUES[previous.venue]),
       fieldTime(transmission.minute), fieldCopy(FIELD_VENUES[transmission.venue]))
     : fieldCopy(choice, fieldTime(transmission?.minute ?? 0), fieldCopy(FIELD_VENUES[transmission?.venue]));
+  if (outcome === 'unified' && previous) {
+    const firstWrongVenue = run.earlierBroadcasts.find((call) => call.venue === 'yard');
+    const added = { board: 'resultAddedNotice', notice: 'resultAddedBoard' };
+    const change = firstWrongVenue ? 'resultFixedPlace' : added[previous.source] || 'resultAddedBoth';
+    choiceText = fieldCopy(change, fieldTime((firstWrongVenue || previous).minute), fieldTime(transmission.minute));
+  }
+  if (run.last === 'board' || run.last === 'notice') {
+    choiceText += ' ' + fieldCopy(run.last === 'board' ? 'resultLastBoard' : 'resultLastNotice');
+  }
   fieldElement('field-result-choice').textContent = choiceText;
   const next = fieldExperiment();
   setFieldText('field-result-next-label', next ? 'tryNext' : 'fieldWrapLabel');
   setFieldText('field-result-next', next || 'fieldWrapStory');
+  const goal = missingFieldGoal();
+  const goalStart = fieldElement('field-goal-start');
+  goalStart.hidden = !goal;
+  if (goal) {
+    setFieldText(goalStart.id, FIELD_GOALS[goal].label);
+    setFieldText('field-result-next-label', 'unseenGoal');
+    setFieldText('field-result-next', FIELD_GOALS[goal].question);
+  }
+  if (run.last === 'reconstruct') setFieldText('field-result-choice', 'originalChoice');
+  fieldElement('field-rewind').className = goal ? 'utility' : 'primary';
+  setFieldText('field-rewind', goal ? 'freeRewind' : 'rewind');
   fieldElement('field-outcomes').replaceChildren(...Object.entries(FIELD_RESULTS).map(([kind, ending]) => {
     const entry = fieldNode('li', fieldCopy(ending.title));
     const seen = fieldGame.endings.includes(kind);
@@ -261,6 +297,7 @@ function advanceFieldDay(action, apply = null, cost = 1) {
   run.last = action;
   const outcome = fieldOutcome();
   if (outcome && !fieldGame.endings.includes(outcome)) fieldGame.endings.push(outcome);
+  if (outcome) run.goal = '';
   saveFieldDay();
   renderFieldDay();
   if (outcome) {
@@ -286,6 +323,14 @@ function fieldActions() {
       run.read.push(key);
       if (!fieldGame.notes.includes(key)) fieldGame.notes.push(key);
     }) }));
+  if (isFieldReconstruction()) {
+    const next = !readThisRound('blue') ? 'blue' : !readThisRound('yellow') ? 'yellow' : 'reconstruct';
+    if (next === 'reconstruct') return { primary: next, choices: [{ id: next, title: 'viewOriginal', detail: 'viewOriginalDetail',
+      cost: remaining, perform: () => advanceFieldDay('reconstruct', null, remaining) }] };
+    const record = choices.find((choice) => choice.id === next);
+    record.title = next === 'blue' ? 'readOriginalBlue' : 'readOriginalYellow';
+    return { primary: next, choices: [record] };
+  }
   if (!run.hold) choices.push({ id: 'hold', title: 'holdAction', detail: 'holdDetail', cost: 1,
     perform: () => advanceFieldDay('hold', () => { run.hold = true; }) });
   if (run.transmission) choices.push({ id: 'review', title: 'reviewAction', detail: 'reviewDetail', cost: 0,
@@ -293,6 +338,15 @@ function fieldActions() {
   choices.push({ id: 'send', title: run.transmission ? 'correctAction' : 'sendAction', detail: 'sendDetail', cost: 1, perform: openFieldSend });
   choices.push({ id: 'wait', title: 'waitAction', detail: 'waitDetail', cost: 1, perform: () => advanceFieldDay('wait') });
   if (run.hold || run.transmission) choices.push(finish);
+  const goal = missingFieldGoal();
+  if (run.elapsed === 0 && !run.goal && goal) choices.push({ id: 'chooseGoal', cost: 0, title: FIELD_GOALS[goal].label,
+    detail: FIELD_GOALS[goal].question, perform: () => {
+      fieldGame.previous = '';
+      run.goal = goal;
+      saveFieldDay();
+      renderFieldDay();
+      fieldElement('field-action-list').querySelector('.primary')?.focus();
+    } });
   const primary = hasFieldProof() ? run.last === 'send' ? 'review' : 'send'
     : run.elapsed === LAST_TURN ? run.hold ? 'finish' : 'hold'
       : run.transmission && !readThisRound('board') ? 'board'
@@ -303,13 +357,15 @@ function fieldActions() {
 
 function fieldRewindAction(choices) {
   const { run, previous } = fieldGame;
+  if (run.goal === 'held') return run.hold ? 'finish' : 'hold';
+  if (run.goal === 'unified' && run.elapsed < LAST_TURN && !readThisRound('board')) return 'board';
   if (run.transmission) return '';
   const first = run.elapsed === 0;
   if (first && previous === 'tryHold') return 'hold';
   if (previous === 'tryHold' && run.last === 'hold') return 'finish';
   if (first && previous === 'tryExplore') return 'blue';
   if (first && (previous === 'tryMatch' || previous === 'tryBoard')) return 'board';
-  const waitingForNotice = (first && previous === 'tryNotice')
+  const waitingForNotice = (run.goal === 'unified' && readThisRound('board')) || (first && previous === 'tryNotice')
     || (previous === 'tryMatch' && run.last === 'board');
   if (waitingForNotice && run.elapsed < NOTICE_TURN) {
     const cost = NOTICE_TURN - run.elapsed;
@@ -329,6 +385,8 @@ function renderFieldActions() {
       : run.hold ? 'phaseWait' : 'phaseGather';
   setFieldText('field-phase', phase);
   const { primary, choices } = fieldActions();
+  if (isFieldReconstruction()) setFieldText('field-phase', primary === 'blue' ? 'goalBlueFirst'
+    : primary === 'yellow' ? 'goalYellowNext' : 'goalViewOriginal');
   const order = [choices.find((choice) => choice.id === primary), ...choices.filter((choice) => choice.id !== primary)];
   fieldElement('field-action-list').replaceChildren(...order.map((choice) => {
     const button = fieldNode('button', '', 'field-action ' + (choice.id === primary ? 'primary' : 'utility'));
@@ -350,6 +408,9 @@ function renderFieldDay() {
   timer.dateTime = timer.textContent;
   setFieldText('field-budget', fieldFinished() ? 'timeEnd' : 'movesLeft', FIELD_LIMIT - minute);
   setFieldText('field-loop', 'round', fieldGame.loop);
+  setFieldText('field-goal', fieldGame.run.goal ? FIELD_GOALS[fieldGame.run.goal].question : 'goal');
+  if (fieldGame.run.last === 'reconstruct') setFieldText('field-goal', 'goalOriginal');
+  setFieldText('field-clock-label', isFieldReconstruction() ? 'originalClock' : 'departure');
   fieldElement('field-count').textContent = fieldGame.notes.length;
   fieldElement('field-track').replaceChildren(...Array.from({ length: FIELD_LIMIT }, (_, index) =>
     fieldNode('i', '', index < minute ? '' : index === LAST_TURN ? 'remaining deadline' : 'remaining')));
@@ -362,6 +423,16 @@ function renderFieldDay() {
 let fieldNotebookOpener;
 
 function renderFieldComparison() {
+  const run = fieldGame.run;
+  const lastCall = confirmedBroadcast() ? run.earlierBroadcasts.at(-1) : run.transmission;
+  const question = lastCall && fieldReply(lastCall.venue, lastCall.source);
+  const questionCard = fieldElement('field-notebook-question');
+  questionCard.hidden = !question;
+  if (question) {
+    questionCard.dataset.speaker = question.speaker;
+    setFieldText('field-question-label', 'savedQuestion', fieldTime(lastCall.minute));
+    setFieldText('field-question-text', question.story);
+  }
   const docs = ['board', 'notice'];
   const cards = docs.map((key) => {
     const current = readThisRound(key);
@@ -377,11 +448,30 @@ function renderFieldComparison() {
   });
   fieldElement('field-comparison-docs').replaceChildren(...cards);
   const next = fieldElement('field-compare-next');
-  const missing = docs.find((key) => !readThisRound(key));
-  next.hidden = fieldFinished() || confirmedBroadcast() || (missing === 'notice' && fieldGame.run.elapsed < NOTICE_TURN);
+  const unchecked = docs.filter((key) => !readThisRound(key));
+  const missing = unchecked[0];
+  const lastTurn = run.elapsed === LAST_TURN && !isFieldReconstruction();
+  fieldElement('field-last-turn').hidden = !lastTurn;
+  fieldDesk.classList.toggle('last-turn', lastTurn);
+  if (lastTurn) {
+    const cost = confirmedBroadcast() ? 'lastAlreadySent' : unchecked.length === 2 ? 'lastBothCost'
+      : missing === 'board' ? 'lastBoardCost' : missing === 'notice' ? 'lastNoticeCost' : 'lastSendCost';
+    setFieldText('field-last-cost', cost);
+    const hold = fieldElement('field-last-hold');
+    hold.hidden = confirmedBroadcast();
+    hold.dataset.action = run.hold ? 'finish' : 'hold';
+    setFieldText(hold.id, run.hold ? 'lastKeepHold' : 'lastHold');
+    hold.className = missing ? 'primary' : 'utility';
+  }
+  next.className = lastTurn && !missing ? 'primary' : 'utility';
+  const actions = fieldElement(lastTurn ? 'field-last-options' : 'field-comparison-action');
+  if (lastTurn && !missing) actions.prepend(next);
+  else actions.append(next);
+  next.hidden = fieldFinished() || confirmedBroadcast() || isFieldReconstruction() || (missing === 'notice' && run.elapsed < NOTICE_TURN);
   if (next.hidden) return;
   next.dataset.action = missing || 'send';
-  const label = missing === 'board' ? 'compareReadBoard' : missing === 'notice' ? 'compareReadNotice'
+  const label = missing === 'board' ? (lastTurn ? 'lastReadBoard' : 'compareReadBoard')
+    : missing === 'notice' ? (lastTurn ? 'lastReadNotice' : 'compareReadNotice')
     : fieldGame.run.transmission ? 'compareCorrect' : 'comparePrepare';
   setFieldText(next.id, label);
 }
@@ -391,7 +481,7 @@ function openFieldNotebook(compare = false) {
   fieldNotebookOpener = document.activeElement;
   renderFieldComparison();
   const comparison = fieldElement('field-comparison');
-  comparison.open = compare === true || fieldGame.notes.some((key) => key === 'board' || key === 'notice');
+  comparison.open = compare === true || !fieldElement('field-last-turn').hidden || fieldGame.notes.some((key) => key === 'board' || key === 'notice');
   fieldElement('field-notebook-empty').hidden = Boolean(fieldGame.notes.length);
   fieldElement('field-notes').replaceChildren(...fieldGame.notes.map((key) => {
     const item = fieldNode('li');
@@ -433,6 +523,7 @@ function openFieldSend() {
   const labels = { guess: 'referenceGuess', official: 'referenceOfficial' };
   fieldElement('field-reference').replaceChildren(new Option(fieldCopy('referencePrompt'), ''),
     ...fieldSendSources().map((value) => new Option(fieldCopy(labels[value] ?? FIELD_NOTES[value]?.title), value)));
+  if (fieldGame.run.goal === 'unified' && hasFieldProof()) fieldElement('field-reference').value = 'official';
   updateFieldSend();
   fieldSend.showModal();
   fieldSend.querySelector('[name="field-venue"]').focus();
@@ -443,13 +534,16 @@ fieldElement('field-notebook-close').addEventListener('click', () => fieldDesk.c
 fieldElement('field-compare-next').addEventListener('click', (event) => {
   fieldDesk.close(event.currentTarget.dataset.action);
 });
+fieldElement('field-last-hold').addEventListener('click', (event) => {
+  fieldDesk.close(event.currentTarget.dataset.action);
+});
 fieldDesk.addEventListener('close', () => {
   const action = fieldDesk.returnValue;
   if (action === 'send' && hasFieldProof() && !fieldFinished() && !confirmedBroadcast()) {
     openFieldSend();
     fieldElement('field-reference').value = 'official';
     updateFieldSend();
-  } else if (action === 'board' || action === 'notice') {
+  } else if (['board', 'notice', 'hold', 'finish'].includes(action)) {
     fieldActions().choices.find((choice) => choice.id === action)?.perform();
   } else {
     const opener = fieldNotebookOpener?.isConnected && fieldNotebookOpener !== document.body
@@ -486,17 +580,22 @@ fieldElement('field-voice').addEventListener('click', () => {
   stopFieldAudio();
   renderFieldAudio();
 });
-fieldElement('field-rewind').addEventListener('click', () => {
+function rewindFieldDay(goal = '') {
   if (!fieldFinished()) return;
   stopFieldAudio();
   fieldAudioError = false;
-  fieldGame.previous = fieldExperiment();
+  fieldGame.previous = goal ? '' : fieldExperiment();
   fieldGame.loop += 1;
-  fieldGame.run = freshFieldRun();
+  fieldGame.run = freshFieldRun(goal);
   saveFieldDay();
   renderFieldDay();
   window.scrollTo(0, 0);
   fieldElement('field-action-list').querySelector('.primary')?.focus({ preventScroll: true });
+}
+fieldElement('field-rewind').addEventListener('click', () => rewindFieldDay());
+fieldElement('field-goal-start').addEventListener('click', () => {
+  const goal = missingFieldGoal();
+  if (goal) rewindFieldDay(goal);
 });
 fieldElement('field-language').addEventListener('click', () => {
   fieldGame.language = fieldGame.language === 'ko' ? 'en' : 'ko';
@@ -514,5 +613,5 @@ renderFieldLanguage();
 renderFieldDay();
 saveFieldDay();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
-  navigator.serviceWorker.register('./school-sw-v34.js', { updateViaCache: 'none' });
+  navigator.serviceWorker.register('./school-sw-v35.js', { updateViaCache: 'none' });
 });

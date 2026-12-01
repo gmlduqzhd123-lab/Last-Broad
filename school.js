@@ -15,7 +15,7 @@ const AUDIO = {
   cleanReactions: 'clean-reactions', backupReactions: 'backup-reactions',
   swapBrief: 'swap-brief', readyYellow: 'ready-yellow', readyBlue: 'ready-blue',
   epilogueSave: 'epilogue-save', epilogueClock: 'epilogue-clock',
-  teacherCue: 'teacher-cue', classroomCue: 'classroom-cue',
+  teacherCue: 'teacher-cue', classroomCue: 'classroom-cue', queueQuestion: 'queue-question',
   teacherEnvelope: 'teacher-envelope', teacherHandoff: 'teacher-handoff',
   backupClassroom: 'backup-classroom',
   answerTail: 'answer-tail', practiceTail: 'practice-tail', questionTail: 'question-tail', doorTail: 'door-tail',
@@ -1337,8 +1337,9 @@ function step(message, apply = null, outcome = '', minutes = 1) {
   const leadIn = PRE_BROADCAST[r.elapsed];
   if (leadIn) {
     record(leadIn.caption);
-    if (!audio && message !== 'previewQueuedMessage') playAudio(leadIn.clip);
+    if (!audio && message !== 'previewQueuedMessage' && message !== 'scheduleMessage') playAudio(leadIn.clip);
   }
+  if (message === 'scheduleMessage' && r.elapsed < CUE_TIME) playAudio('queueQuestion');
   if (r.elapsed === CUE_TIME) {
     if (r.queued) {
       r.message = 'cueClean';
@@ -1467,6 +1468,7 @@ function mission() {
   if (preventionIsShort()) return 'preventionMission';
   if (known('proof')) return 'missionFix';
   if (known('practice') && known('schedule')) return 'missionCompare';
+  if (known('schedule') && !known('practice') && r.room === 'studio') return 'queueLesson';
   return 'missionFind';
 }
 
@@ -1559,7 +1561,8 @@ function actionChoices() {
       offer('mute', detail, () => step('micMessage', (run) => { run.mic = false; learn('mic'); }));
     }
     if (!known('schedule')) offer('schedule', 'scheduleDetail', () => step('scheduleMessage', learnSchedule));
-    if (!known('practice')) offer('practice', 'practiceDetail', () => step('practiceMessage', () => learn('practice')));
+    if (!known('practice')) offer('practice', 'practiceDetail', () => step('practiceMessage', () => learn('practice')), false,
+      r.message === 'scheduleMessage' ? 'queueFindOriginal' : 'practice');
     if (!known('proof') && known('practice') && known('schedule')) {
       const choice = known('leak') ? { id: 'check', detail: 'checkDetail', run: openJournal, free: true }
         : { id: 'findExcerpt', detail: 'findExcerptDetail', run: () => {
@@ -1895,6 +1898,22 @@ function renderRelayScore(published, replay) {
   if ($('relay-score-value').textContent !== value) $('relay-score-value').textContent = value;
 }
 
+function queueFilePair() {
+  const figure = node('figure', '', 'queue-files');
+  const files = node('dl');
+  for (const [status, label, savedAt] of [['queueScheduled', 'queueMorningTime', '08:41'], ['queueOther', 'queueNoonTime', '12:24']]) {
+    const group = node('div');
+    const details = node('dd');
+    const time = node('time', t(label));
+    time.dateTime = savedAt;
+    details.append(node('strong', t('queueFileName')), time);
+    group.append(node('dt', t(status)), details);
+    files.append(group);
+  }
+  figure.append(node('figcaption', t('queueScript')), files);
+  return figure;
+}
+
 function renderScene(live = liveEndingView()) {
   const r = game.run;
   const paused = endingScene?.paused;
@@ -1923,7 +1942,11 @@ function renderScene(live = liveEndingView()) {
   const showOrigin = monitorSelection === 'future' && Boolean(game.previous);
   $('scene').dataset.room = r.room;
   text('place', r.room);
-  const heading = live?.title ?? (r.outcome ? 'sceneAfterShow' : relay ? 'title'
+  const queueFiles = $('queue-files');
+  const inspectQueue = Boolean(queueFiles) && !live && !r.outcome && r.message === 'scheduleMessage';
+  if (queueFiles) queueFiles.hidden = !inspectQueue;
+  if (inspectQueue) queueFiles.replaceChildren(queueFilePair());
+  const heading = live?.title ?? (r.outcome ? 'sceneAfterShow' : relay ? 'title' : inspectQueue ? 'scheduleClue'
     : r.leaked ? r.assigned ? 'sceneBackup' : 'sceneAfterLeak'
       : r.elapsed >= CUE_TIME ? 'sceneFinalLive'
         : r.room === 'hall' ? 'sceneHallStandby' : 'sceneStudioStandby');
@@ -1934,6 +1957,7 @@ function renderScene(live = liveEndingView()) {
   if (relay) renderIncidentCaptions(checkpoint);
   else if (openingTurn()) $('scene-line').textContent = t('present') + ' ' + t('opening');
   else if (openingMicTest()) text('scene-line', 'openingMicReply');
+  else if (inspectQueue) text('scene-line', 'queueQuestion');
   else text('scene-line', paused ? 'endingPaused' : live ? live.line
     : r.outcome ? RESULT_SCENES[r.outcome].text : r.swapBriefPending ? 'swapBriefScene' : r.queued && r.elapsed === CUE_TIME ? 'questionClip'
       : leadIn && waiting ? leadIn.caption
@@ -1946,8 +1970,18 @@ function renderScene(live = liveEndingView()) {
   $('handoff-student')?.toggleAttribute('hidden', !showStudent);
   const showFastWait = canStartBackup(r) && r.log.some((entry) => entry.text === 'logFastWait');
   $('fast-wait-summary')?.toggleAttribute('hidden', !showFastWait);
-  $('pre-broadcast-line').hidden = !leadIn || waiting || r.message === 'teacherEnvelopeReply';
+  $('pre-broadcast-line').hidden = !leadIn || waiting || inspectQueue || r.message === 'teacherEnvelopeReply';
   if (!$('pre-broadcast-line').hidden) text('pre-broadcast-line', leadIn.caption);
+  const bulletin = $('queue-bulletin');
+  if (bulletin) {
+    bulletin.hidden = !inspectQueue || !leadIn;
+    if (bulletin.hidden || bulletin.dataset.cue !== leadIn.caption) bulletin.open = false;
+    if (!bulletin.hidden) {
+      bulletin.dataset.cue = leadIn.caption;
+      text('queue-bulletin-label', leadIn.clip === 'teacherCue' ? 'queueHallNews' : 'queueClassNews');
+      text('queue-bulletin-copy', leadIn.caption);
+    }
+  }
   const onAir = !replay && !standbyLabel && (Boolean(live && !published) || r.handoffPending || (!r.outcome && !r.assigned));
   $('air-label').dataset.held = String(!onAir);
   $('air-label').dataset.mode = replay ? 'replay' : standbyLabel ? 'standby' : onAir ? 'live' : 'off';
@@ -2619,7 +2653,7 @@ function renderJournal() {
     const clue = CLUES[id];
     const { title, fact } = id === 'leak' ? leak : clue;
     const item = node('li');
-    item.append(node('h3', t(title)), node('p', t(fact)));
+    item.append(node('h3', t(title)), id === 'schedule' ? queueFilePair() : node('p', t(fact)));
     if (clue.clip) {
       const listen = cluePlayback(clue, title, 'audioReplay');
       listen.dataset.clip = id;
