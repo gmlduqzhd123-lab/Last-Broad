@@ -8,6 +8,7 @@ const AUDIO = {
   future: 'future-review', opening: 'opening', leak: 'answer', door: 'door',
   question: 'question', hold: 'hold-reason', backup: 'backup', clean: 'clean', student: 'student', deadline: 'deadline-v6',
   handoffLive: 'handoff-live', handoffLiveKnown: 'handoff-live-known', holdKnown: 'hold-reason-known',
+  yellowReply: 'yellow-reply',
   backupRestart: 'backup-restart', backupRestartKnown: 'backup-restart-known',
   closeClean: 'close-clean', holdAnswer: 'hold-answer', closeBackup: 'close-backup',
   winnerLive: 'winner-live', winnerBackup: 'winner-backup', holdStudent: 'hold-student', practice: 'practice',
@@ -25,7 +26,8 @@ const PRE_BROADCAST = {
 };
 const INCIDENT_BEATS = [
   { phase: 'answer', clip: 'leak', readTime: 1300, feed: 'relayFeed', speaker: 'relaySpeaker', caption: 'relayAnswerCue' },
-  { phase: 'student', clip: 'student', readTime: 2500, feed: 'relayFeedStudent', speaker: 'relayStudent', caption: 'relayStudentLine' },
+  { phase: 'student', clip: 'student', readTime: 2500, feed: 'relayFeedStudent', speaker: 'relayStudent', caption: 'relayStudentLine', team: 'blue' },
+  { phase: 'yellow', clip: 'yellowReply', readTime: 2300, feed: 'relayFeedYellow', speaker: 'relayYellowStudent', caption: 'relayYellowStudentLine', team: 'yellow' },
   { phase: 'jiu', clip: 'deadline', readTime: 4400, feed: 'relayFeedJiu', speaker: 'relayJiuSpeaker', caption: 'relayJiuLine' },
 ];
 const CLUES = {
@@ -79,8 +81,10 @@ const RESULT_SCENES = {
   held: { text: 'heldResultScene', clip: 'holdAnswer' },
 };
 const QUIZ = {
-  clean: { options: ['optionThermometer', 'optionScale', 'optionVane'], submitted: [1, 2], correct: 2, question: 'gradeCleanQuestion', hint: 'gradeCleanHint' },
-  backup: { options: ['optionSolid', 'optionLiquid', 'optionGas'], submitted: [0, 1], correct: 0, question: 'gradeBackupQuestion', hint: 'gradeBackupHint' },
+  clean: { options: ['optionThermometer', 'optionScale', 'optionVane'], submitted: [1, 2], correct: 2,
+    reasons: ['gradeCleanBlueReason', 'gradeCleanYellowReason'], question: 'gradeCleanQuestion', hint: 'gradeCleanHint' },
+  backup: { options: ['optionSolid', 'optionLiquid', 'optionGas'], submitted: [0, 1], correct: 0,
+    reasons: ['gradeBackupBlueReason', 'gradeBackupYellowReason'], question: 'gradeBackupQuestion', hint: 'gradeBackupHint' },
 };
 const TEAMS = ['blue', 'yellow'];
 // Cue positions follow the team-name onset in the shipped announcement recordings.
@@ -157,7 +161,12 @@ function load() {
     }
     const previous = saved.previous;
     if (Number.isInteger(previous?.minute) && previous.minute >= 0 && previous.minute <= LIMIT
-      && Object.hasOwn(SCHOOL_COPY, previous.text)) fresh.previous = previous;
+      && Object.hasOwn(SCHOOL_COPY, previous.text)) {
+      fresh.previous = { minute: previous.minute, text: previous.text };
+      if (Object.hasOwn(LOOP_GOALS, previous.experiment?.goal) && Object.hasOwn(SCHOOL_COPY, previous.experiment.tip)) {
+        fresh.previous.experiment = previous.experiment;
+      }
+    }
     const run = saved.run;
     if (!run || !Number.isInteger(run.elapsed) || run.elapsed < 0 || run.elapsed > LIMIT
       || (run.room !== 'studio' && run.room !== 'hall') || (run.outcome && !Object.hasOwn(ENDINGS, run.outcome))) return fresh;
@@ -1379,7 +1388,9 @@ function rewind(reason = '', goal = '') {
   const moment = decision ?? backupRecap
     ?? r.log.findLast((entry) => broadcasts.includes(entry.text))
     ?? r.log.findLast((entry) => entry.text === 'logProof');
-  game.previous = moment ?? { minute: r.elapsed, text: 'logNoEnd' };
+  game.previous = { ...(moment ?? { minute: r.elapsed, text: 'logNoEnd' }) };
+  const experiment = r.outcome && endingExperiment(r);
+  if (goal && experiment?.goal === goal) game.previous.experiment = experiment;
   game.loop += 1;
   game.run = newRun();
   for (const track of Object.values(rememberedArchive?.tracks ?? {})) {
@@ -1435,6 +1446,7 @@ const showingPreventionPlan = () => game.loop === 1 ? preventionIsShort() : cons
 function mission() {
   const r = game.run;
   if (r.outcome) return 'missionEnd';
+  if (openingTurn()) return 'missionOpening';
   if (r.handoffPending) return 'handoffOnAirStatus';
   if (r.leaked) {
     if (r.assigned && !r.backup) return 'missionGet';
@@ -1722,7 +1734,8 @@ function renderAnswers() {
     const team = index === 0 ? 'teamBlue' : 'teamYellow';
     card.dataset.team = TEAMS[index];
     const content = [node('span', t(team), 'answer-team'),
-      node('strong', OPTION_NUMBER[answer] + ' ' + t(quiz.options[answer]), 'answer-option')];
+      node('strong', OPTION_NUMBER[answer] + ' ' + t(quiz.options[answer]), 'answer-option'),
+      node('small', t(quiz.reasons[index]), 'answer-reason')];
     if (grading) {
       const control = node('button', '', 'answer-select');
       control.type = 'button';
@@ -1836,8 +1849,9 @@ function liveEndingView() {
 function renderIncidentCaptions(checkpoint) {
   if (document.body.dataset.relay !== 'true') return;
   const phase = incidentScene?.phase ?? checkpoint?.phase ?? 'ready';
-  const { feed, speaker, caption } = INCIDENT_BEATS.find((beat) => beat.phase === phase)
-    ?? { feed: 'relayFeedReady', speaker: 'relayStudent', caption: 'relayStudentLine' };
+  const { feed, speaker, caption, team } = INCIDENT_BEATS.find((beat) => beat.phase === phase)
+    ?? { feed: 'relayFeedReady', speaker: 'relayReadySpeaker', caption: 'relayReadyLine' };
+  $('relay-rooms').dataset.speaker = team ?? '';
   $('relay-feed').dataset.phase = phase;
   const position = checkpoint || (incidentScene?.paused ? incidentPosition() : null);
   if (position) text('relay-feed-label', 'relayFeedResumeAt', t(speaker), playbackTime(position.seconds));
@@ -1853,7 +1867,10 @@ function renderRelayScreen(live) {
   const r = game.run;
   const prep = showingAnnouncementPrep(r);
   const finale = inWinnerBroadcast(endingScene);
+  const deciding = canStartBackup(r);
   document.body.dataset.winnerRelay = String(finale);
+  $('relay-choice-context').hidden = !deciding;
+  if (!deciding && !finale) delete $('relay-rooms').dataset.speaker;
   $('relay-ending-rooms').hidden = !finale;
   const slot = $(prep ? 'relay-prep-rooms' : finale ? 'relay-ending-rooms' : 'relay-incident-rooms');
   const screen = $('relay-screen');
@@ -2024,7 +2041,9 @@ function renderGoals() {
     button.dataset.suggested = String(!run.goal && recommended === id);
   }
   const openingEnvelope = goal === 'backup' && retryEnvelopeAirtime();
-  text('goal-tip', openingEnvelope ? 'goalOpenEnvelopeTip' : goal ? LOOP_GOALS[goal].tip : 'goalAllTip');
+  const experiment = game.previous?.experiment;
+  text('goal-tip', experiment?.goal === goal ? experiment.tip
+    : openingEnvelope ? 'goalOpenEnvelopeTip' : goal ? LOOP_GOALS[goal].tip : 'goalAllTip');
   $('goal-recommended').hidden = Boolean(run.goal || !recommended);
   if (recommended) text('goal-recommended', 'goalRecommended', $('goal-' + recommended).textContent);
 }
@@ -2071,6 +2090,19 @@ function renderAnnouncementCheck() {
     : ['announcementAsk', 'announcementYellow', 'announcementBlue'][signals]);
 }
 
+function endingExperiment(run) {
+  const remaining = missingEndingGoals();
+  const repair = endingFor(run).next;
+  const goal = repair && remaining.includes('backup') ? 'backup' : remaining[0] ?? '';
+  if (goal === 'clean') {
+    const tip = !known('practice') ? 'turnTryOriginal' : !known('schedule') ? 'turnTryQueue'
+      : !known('proof') ? 'turnTryCompare' : 'turnTrySwap';
+    return { goal, tip };
+  }
+  if (goal === 'backup') return { goal, tip: repair === 'rewindAirtimeHint' ? 'turnTryEnvelope' : 'turnTryHandoff' };
+  return { goal, tip: goal === 'held' ? 'turnTryHeld' : 'turnTryEpilogue' };
+}
+
 function renderEnding(live) {
   const r = game.run;
   $('ending').hidden = !r.outcome || endingScene?.beat === 'winnerReady';
@@ -2109,7 +2141,7 @@ function renderEnding(live) {
   }
   $('replay-return').hidden = !replay;
   $('replay-announcement').hidden = Boolean(live) || !WINNER_ANNOUNCEMENTS[r.outcome];
-  $('ending-records-open').hidden = Boolean(live) || !game.unlocked.length;
+  $('ending-turn-review').hidden = Boolean(live);
   $('ending-epilogue').hidden = Boolean(live) || !epilogueUnlocked();
   text('ending-epilogue', epilogueLabel());
   $('ending-actions').hidden = paused || Boolean(live && !live.skip && !showingBackupOptions && !replay);
@@ -2155,13 +2187,16 @@ function renderEnding(live) {
   text('ending-title', ending.title);
   setEndingCaption(ending.caption);
   text('ending-story', ending.story);
-  const remaining = missingEndingGoals();
+  const choice = { clean: 'turnChoiceClean', backup: 'turnChoiceBackup', held: 'turnChoiceHeld' }[r.outcome];
+  text('ending-choice', ending.story === 'endHeldMissedAirtime' ? 'turnChoiceNoAirtime'
+    : ending.decision === 'endHeldMissedDeparture' ? 'turnChoiceDeparture' : choice);
+  const experiment = endingExperiment(r);
+  text('ending-experiment', experiment.tip);
+  const remaining = [experiment.goal, ...missingEndingGoals().filter((goal) => goal !== experiment.goal)].filter(Boolean);
   if (epilogueUnlocked()) text('ending-next', 'endAll');
   else {
-    const backupHint = remaining.includes('backup') && ending.next;
-    const hint = backupHint || LOOP_GOALS[remaining[0]].tip;
     const labels = remaining.map((id) => t(LOOP_GOALS[id].endingLabel)).join(', ');
-    text('ending-next', 'remainingEndings', labels, t(hint));
+    text('ending-next', 'turnRemaining', labels);
     if ($('ending-routes')) {
       $('ending-routes').replaceChildren(...remaining.map((id, index) => {
         const button = node('button', t(LOOP_GOALS[id].startLabel), index ? 'utility' : 'primary');
@@ -2990,7 +3025,7 @@ $('ending-records').addEventListener('close', () => {
   if (!returnTo) return;
   if (returnTo.opener === $('menu-ending-records')) $('menu').open = true;
   window.scrollTo({ top: returnTo.scroll, behavior: 'instant' });
-  if (returnTo.opener === $('ending-records-open')) revealPanel($('ending-actions'));
+  if (returnTo.opener === $('ending-records-open')) revealPanel($('ending-turn-review'));
   returnTo.opener.focus({ preventScroll: true });
 });
 
@@ -3001,6 +3036,7 @@ function renderEpilogue() {
   $('epilogue-caption').hidden = epilogueScene === 'record';
   if (epilogueScene !== 'record') text('epilogue-caption', epilogueScene === 'forward' ? 'epilogueForwardCaption' : 'epilogueArchiveCaption');
   $('epilogue-advance').hidden = epilogueScene === 'forward';
+  $('epilogue-episode').hidden = epilogueScene !== 'forward';
   text('epilogue-advance', epilogueScene === 'record' ? 'epilogueRecordOpen' : 'epilogueAdvance');
 }
 
@@ -3164,6 +3200,10 @@ function renderLanguage() {
   $('clock').setAttribute('aria-label', game.language === 'ko' ? '방송 시각' : 'Broadcast time');
   $('choices').setAttribute('aria-label', t('actions'));
   $('archive-tabs').setAttribute('aria-label', t('archiveScenes'));
+  for (const link of document.querySelectorAll('[data-episode-two]')) {
+    link.href = './episode-2.html' + (game.language === 'en' ? '?lang=en' : '');
+    link.setAttribute('aria-label', t('episodeTwoLinkLabel'));
+  }
   mobileActions?.setAttribute('aria-label', t('actions'));
 }
 $('language').addEventListener('click', () => {

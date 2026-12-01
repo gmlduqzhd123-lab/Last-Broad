@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171622">
+  <meta name="description" content="한려 FM 2화. 8분을 되감아 5학년 두 교실에 같은 운동회 장소를 알려 주세요.">
+  <link rel="icon" href="./icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./school.css?v=33">
+  <link rel="stylesheet" href="./episode-2.css?v=33">
+  <script defer src="./episode-2-copy.js?v=33"></script>
+  <script defer src="./episode-2.js?v=33"></script>
+  <title>한려 FM 2화 · 운동회 장소가 두 곳으로 방송됐다</title>
+</head>
+<body class="field-day">
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <div><strong data-field-t="brand">한려 FM</strong><span data-field-t="school">여수한려초등학교</span></div>
+      </div>
+      <nav class="tools" aria-label="에피소드" id="field-navigation">
+        <a class="utility episode-link" id="field-back" href="./" data-field-t="episodeOne">1화</a>
+        <button class="utility" id="field-language" type="button" lang="en">English</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell" id="field-game">
+    <section class="field-clock" aria-labelledby="field-clock-label">
+      <div class="field-clock-face">
+        <time id="field-time" aria-label="운동회 방송 시각">08:32</time>
+        <span id="field-budget" role="status"></span>
+      </div>
+      <div class="field-clock-tools">
+        <button class="utility" id="field-sound" type="button" aria-pressed="false"></button>
+        <button class="utility" id="field-notebook-open" type="button" aria-haspopup="dialog">
+          <span data-field-t="notebook">수첩</span> <span class="count" id="field-count"></span>
+        </button>
+      </div>
+      <div class="track" id="field-track" aria-hidden="true"></div>
+      <p id="field-clock-label" data-field-t="departure">08:40 · 두 교실 출발</p>
+    </section>
+
+    <div class="field-layout">
+      <section class="field-play" aria-labelledby="field-title">
+        <div class="field-scene">
+          <div class="field-title-row">
+            <p id="field-loop"></p>
+            <h1 id="field-title" data-field-t="title">운동회 장소가 두 곳으로 방송됐다</h1>
+            <p id="field-goal" data-field-t="goal">08:40까지 오늘 장소를 확인해 두 교실에 함께 방송하자.</p>
+          </div>
+          <figure class="relay-rooms field-rooms" id="field-rooms">
+            <img src="./media/relay-classrooms.webp" alt="" width="1536" height="1024" fetchpriority="high">
+            <figcaption>
+              <span class="relay-blue" data-field-t="blue">파랑 교실</span>
+              <span class="relay-yellow" data-field-t="yellow">노랑 교실</span>
+            </figcaption>
+            <div class="field-feed">
+              <p id="field-blue-status"></p>
+              <p id="field-yellow-status"></p>
+            </div>
+          </figure>
+          <div class="field-story">
+            <p id="field-story" role="status"></p>
+            <button class="utility" id="field-voice" type="button" hidden data-field-t="listen">음성 듣기</button>
+          </div>
+        </div>
+        <section class="field-result" id="field-result" aria-labelledby="field-result-title" hidden>
+          <div class="field-result-title">
+            <h2 id="field-result-title" tabindex="-1"></h2>
+            <p id="field-cleared"></p>
+          </div>
+          <p id="field-result-story"></p>
+          <p class="field-recap"><strong data-field-t="yourChoice">이번 선택</strong> <span id="field-result-choice"></span></p>
+          <p class="field-recap"><strong data-field-t="tryNext">다음에 해 볼 행동</strong> <span id="field-result-next"></span></p>
+          <ul class="field-outcomes" id="field-outcomes"></ul>
+          <div class="field-result-actions">
+            <button class="primary" id="field-rewind" type="button" data-field-t="rewind">08:32로 되감기</button>
+            <a class="utility episode-link" id="field-result-back" href="./" data-field-t="backOne">1화로 돌아가기</a>
+          </div>
+        </section>
+      </section>
+
+      <section class="field-actions" id="field-actions" aria-labelledby="field-actions-title">
+        <div class="field-action-heading">
+          <h2 id="field-actions-title" data-field-t="actions">지금 할 행동</h2>
+          <p id="field-phase" role="status"></p>
+        </div>
+        <div class="field-action-list" id="field-action-list"></div>
+      </section>
+    </div>
+    <noscript><p>게임을 플레이하려면 브라우저의 JavaScript를 켜 주세요.</p></noscript>
+  </main>
+
+  <dialog id="field-notebook" aria-labelledby="field-notebook-title">
+    <div class="dialog-heading">
+      <div><h2 id="field-notebook-title" data-field-t="notebookTitle">운동회 방송 수첩</h2>
+        <p data-field-t="notebookHelp">시각과 ‘확정’ 여부를 함께 확인하세요.</p></div>
+      <button class="utility" id="field-notebook-close" type="button" data-field-t="close">닫기</button>
+    </div>
+    <div class="dialog-body">
+      <p id="field-notebook-empty" data-field-t="notebookEmpty">확인한 기록이 여기에 남습니다.</p>
+      <ol class="clues" id="field-notes"></ol>
+    </div>
+  </dialog>
+
+  <dialog id="field-send" aria-labelledby="field-send-title">
+    <div class="dialog-heading">
+      <div><h2 id="field-send-title" data-field-t="sendTitle">두 교실에 안내 방송</h2>
+        <p data-field-t="sendHelp">장소와 방송의 근거를 고르세요. 방송에 1행동을 씁니다.</p></div>
+    </div>
+    <form id="field-send-form">
+      <div class="dialog-body field-send-body">
+        <fieldset class="field-venue">
+          <legend data-field-t="venueLabel">운동회 장소</legend>
+          <label><input name="field-venue" type="radio" value="yard" required> <span data-field-t="venueYard">운동장</span></label>
+          <label><input name="field-venue" type="radio" value="gym" required> <span data-field-t="venueGym">체육관</span></label>
+        </fieldset>
+        <label class="field-reference">
+          <span data-field-t="referenceLabel">방송 근거</span>
+          <select id="field-reference" required></select>
+        </label>
+        <p id="field-send-message" role="status"></p>
+        <dl class="field-send-evidence" id="field-send-evidence" hidden></dl>
+      </div>
+      <div class="dialog-actions">
+        <button class="utility" id="field-send-close" type="button" data-field-t="back">돌아가기</button>
+        <button class="primary" id="field-send-go" type="submit" data-field-t="sendGo">두 교실에 송출</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

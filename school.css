@@ -44,6 +44,8 @@ button:disabled { cursor: default; opacity: .48; }
 .utility:hover, .listen:hover { background: #38334d; }
 .primary:hover { background: #ffc6bf; }
 .tools .utility { white-space: nowrap; font-size: .86rem; }
+.episode-link { display: inline-flex; align-items: center; justify-content: center; color: var(--mint); text-decoration: none; }
+.episode-link.primary { color: var(--accent-ink); }
 .journal-button { display: flex; align-items: center; gap: 5px; }
 .count { color: var(--gold); font: 700 .79rem var(--mono); }
 .menu { position: relative; }
@@ -158,6 +160,11 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
 .relay-blue { color: #d4e8ff; background: #192c4bf2; }
 .relay-yellow { color: #fff1c3; background: #523a22f2; }
 .relay-rooms[data-speaker="blue"] .relay-blue, .relay-rooms[data-speaker="yellow"] .relay-yellow { box-shadow: 0 0 0 2px currentColor; }
+.relay-choice-context { position: absolute; inset: auto 5px 5px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.relay-choice-context p { padding: 3px 5px; border: 1px solid transparent; border-radius: 5px; background: #141723ed; color: var(--paper); font-size: .8rem; line-height: 1.25; }
+.relay-choice-context p:lang(ko) { word-break: keep-all; }
+.relay-rooms[data-speaker="blue"] #relay-blue-choice { border-color: #a6d8f5; }
+.relay-rooms[data-speaker="yellow"] #relay-yellow-choice { border-color: var(--gold); }
 #relay-ending-rooms .relay-rooms { height: clamp(106px, 21dvh, 170px); margin-block: 6px; }
 #relay-prep-rooms .relay-rooms { height: clamp(95px, 17dvh, 160px); }
 .relay-score {
@@ -257,9 +264,11 @@ body[data-announcement="true"] .answer-cards { order: 2; }
 #answer-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .answer-card { display: grid; gap: 2px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--deep); }
 .answer-cards[data-grading="true"] .answer-card { padding: 0; border: 0; }
-.answer-select { display: grid; gap: 3px; align-content: center; min-height: 54px; padding: 7px 8px; text-align: left; border: 1px solid #768d97; border-radius: 6px; background: var(--deep); }
+.answer-select { display: grid; gap: 3px; align-content: start; min-height: 54px; padding: 7px 8px; text-align: left; border: 1px solid #768d97; border-radius: 6px; background: var(--deep); }
 .answer-select:hover { background: #334952; border-color: var(--gold); }
 .answer-team, .answer-mark { font-size: .76rem; line-height: 1.25; }
+.answer-reason { color: var(--muted); font-size: .79rem; line-height: 1.3; overflow-wrap: anywhere; }
+.answer-reason:lang(ko) { word-break: keep-all; }
 .answer-team { color: var(--muted); }
 .answer-card[data-team="blue"] .answer-team { color: #a6d8f5; }
 .answer-card[data-team="yellow"] .answer-team { color: var(--gold); }
@@ -312,6 +321,12 @@ button[data-action="askEnvelope"] { grid-column: 1 / -1; }
 .ending h2 { margin: 4px 0 8px; font-size: clamp(1.45rem, 3vw, 2.3rem); letter-spacing: -.04em; }
 .ending-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; }
 .ending-heading:has(:is(#ending-epilogue, #replay-announcement):not([hidden])) { gap: 4px 10px; margin-bottom: 8px; }
+.turn-review { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px 10px; margin: 8px 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--deep); }
+.turn-review p { color: var(--paper); font-size: .84rem; line-height: 1.4; }
+.turn-review p:lang(ko) { word-break: keep-all; }
+.turn-review p + p { margin-top: 4px; }
+.turn-review p strong { color: var(--mint); }
+.turn-review button { font-size: .82rem; padding-inline: 8px; }
 .archive-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-block: 5px 7px; }
 .archive-tabs button { padding: 5px 8px; font-size: .88rem; line-height: 1.2; }
 .archive-tabs button[aria-pressed="true"] { border-color: #8ab9d3; background: #32485d; color: #e3f4ff; font-weight: 750; }
@@ -505,6 +520,7 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   .relay-rooms { height: clamp(104px, calc(100dvh - 425px), 210px); }
   .relay-rooms figcaption { inset: 5px 5px auto; gap: 9px; }
   .relay-rooms figcaption span { padding: 2px 5px; font-size: .71rem; }
+  .relay-choice-context p { font-size: .72rem; }
   body[data-relay="true"] .scene-dialogue { grid-template-columns: minmax(0, 1fr); padding: 5px 7px; gap: 2px; }
   body[data-relay="true"] :is(#scene-line, #relay-jiu) { font-size: .79rem; line-height: 1.36; word-break: keep-all; }
   #relay-jiu { grid-column: auto; }

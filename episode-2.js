@@ -1,0 +1,393 @@
+'use strict';
+
+const FIELD_SAVE_KEY = 'hallyeo-fm-field-day-v1';
+const FIELD_START = 32;
+const FIELD_LIMIT = 8;
+const NOTICE_TURN = 3;
+const LAST_TURN = FIELD_LIMIT - 1;
+const FIELD_NOTES = {
+  blue: { title: 'blueAction', detail: 'blueDetail', story: 'blueStory', note: 'blueNote', clip: 'field-blue', speaker: 'blue' },
+  yellow: { title: 'yellowAction', detail: 'yellowDetail', story: 'yellowStory', note: 'yellowNote', clip: 'field-yellow', speaker: 'yellow' },
+  board: { title: 'boardAction', detail: 'boardDetail', story: 'boardStory', note: 'boardNote', evidence: 'boardEvidence' },
+  notice: { title: 'noticeAction', detail: 'noticeDetail', story: 'noticeStory', note: 'noticeNote', evidence: 'noticeEvidence' },
+};
+const FIELD_RESULTS = {
+  unified: { title: 'resultUnified', story: 'resultUnifiedStory', clip: 'field-confirmed' },
+  held: { title: 'resultHeld', story: 'resultHeldStory', clip: 'field-hold' },
+  split: { title: 'resultSplit', story: 'resultSplitStory', clip: 'field-split' },
+};
+const FIELD_VENUES = { yard: 'venueYard', gym: 'venueGym' };
+const FIELD_SOURCES = ['guess', ...Object.keys(FIELD_NOTES), 'official'];
+const FIELD_TIPS = ['tryBoard', 'tryNotice', 'tryMatch', 'tryHold', 'tryExplore'];
+const fieldElement = (id) => document.getElementById(id);
+const fieldTime = (elapsed) => '08:' + (FIELD_START + elapsed);
+const freshFieldRun = () => ({ elapsed: 0, read: [], hold: false, transmission: null, last: '' });
+
+function normalizeNotes(notes) {
+  return Array.isArray(notes) ? [...new Set(notes.filter((note) => Object.hasOwn(FIELD_NOTES, note)))] : [];
+}
+
+function normalizeTransmission(saved, elapsed) {
+  if (!Object.hasOwn(FIELD_VENUES, saved?.venue) || !FIELD_SOURCES.includes(saved.source)
+    || !Number.isInteger(saved.minute) || saved.minute < 0 || saved.minute >= elapsed) return null;
+  return { venue: saved.venue, source: saved.source, minute: saved.minute };
+}
+
+function loadFieldDay() {
+  const fresh = { version: 1, language: 'ko', sound: false, loop: 1, previous: '', notes: [], endings: [], run: freshFieldRun() };
+  try {
+    const saved = JSON.parse(localStorage.getItem(FIELD_SAVE_KEY));
+    if (saved?.version !== fresh.version) {
+      const earlier = JSON.parse(localStorage.getItem('hallyeo-fm-quiz-final-v1'));
+      if (earlier?.language === 'en') fresh.language = 'en';
+      return fresh;
+    }
+    fresh.language = saved.language === 'en' ? 'en' : 'ko';
+    fresh.sound = saved.sound === true;
+    if (Number.isSafeInteger(saved.loop) && saved.loop > 0) fresh.loop = saved.loop;
+    if (FIELD_TIPS.includes(saved.previous)) fresh.previous = saved.previous;
+    fresh.notes = normalizeNotes(saved.notes);
+    if (Array.isArray(saved.endings)) {
+      fresh.endings = [...new Set(saved.endings.filter((ending) => Object.hasOwn(FIELD_RESULTS, ending)))];
+    }
+    const run = saved.run;
+    if (!Number.isInteger(run?.elapsed) || run.elapsed < 0 || run.elapsed > FIELD_LIMIT) return fresh;
+    const last = [...Object.keys(FIELD_NOTES), 'hold', 'send', 'wait', 'finish'];
+    fresh.run = {
+      elapsed: run.elapsed,
+      read: normalizeNotes(run.read),
+      hold: run.hold === true,
+      transmission: normalizeTransmission(run.transmission, run.elapsed),
+      last: last.includes(run.last) ? run.last : '',
+    };
+  } catch {
+    // A missing or interrupted save still permits a new game.
+  }
+  return fresh;
+}
+
+const fieldGame = loadFieldDay();
+const fieldLanguageParam = new URLSearchParams(location.search).get('lang');
+if (fieldLanguageParam === 'ko' || fieldLanguageParam === 'en') fieldGame.language = fieldLanguageParam;
+const fieldCopy = (key, ...values) => (FIELD_COPY[key]?.[fieldGame.language === 'en' ? 1 : 0] ?? '')
+  .replace(/\{(\d+)\}/g, (_, index) => values[index] ?? '');
+const setFieldText = (id, key, ...values) => { fieldElement(id).textContent = fieldCopy(key, ...values); };
+const fieldDesk = fieldElement('field-notebook');
+const fieldSend = fieldElement('field-send');
+let fieldAudio;
+let fieldAudioError = false;
+
+function fieldNode(tag, text = '', className = '') {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function saveFieldDay() {
+  try { localStorage.setItem(FIELD_SAVE_KEY, JSON.stringify(fieldGame)); } catch { /* play continues in memory */ }
+}
+
+const readThisRound = (key) => fieldGame.run.read.includes(key);
+const hasFieldProof = () => readThisRound('board') && readThisRound('notice');
+const confirmedBroadcast = () => fieldGame.run.transmission?.source === 'official'
+  && fieldGame.run.transmission.venue === 'gym' && hasFieldProof();
+const fieldFinished = () => fieldGame.run.elapsed === FIELD_LIMIT;
+const fieldOutcome = () => !fieldFinished() ? '' : confirmedBroadcast() ? 'unified' : fieldGame.run.hold ? 'held' : 'split';
+
+function renderFieldLanguage() {
+  const english = fieldGame.language === 'en';
+  document.documentElement.lang = fieldGame.language;
+  document.title = fieldCopy('tabTitle');
+  for (const label of document.querySelectorAll('[data-field-t]')) label.textContent = fieldCopy(label.dataset.fieldT);
+  const language = fieldElement('field-language');
+  language.textContent = english ? '한국어' : 'English';
+  language.lang = english ? 'ko' : 'en';
+  const query = english ? '?lang=en' : '?lang=ko';
+  fieldElement('field-back').href = './' + query;
+  fieldElement('field-result-back').href = './' + query;
+  fieldElement('field-navigation').setAttribute('aria-label', fieldCopy('episodeNav'));
+  fieldElement('field-time').setAttribute('aria-label', fieldCopy('clockLabel'));
+}
+
+function fieldStory() {
+  const run = fieldGame.run;
+  if (fieldFinished()) {
+    if (fieldOutcome() === 'unified') return { story: 'sentConfirmed', clip: FIELD_RESULTS.unified.clip };
+    if (fieldOutcome() === 'held') return { story: 'holdStory', clip: FIELD_RESULTS.held.clip };
+    return { story: 'splitVoice', clip: FIELD_RESULTS.split.clip };
+  }
+  if (FIELD_NOTES[run.last]) return FIELD_NOTES[run.last];
+  if (run.last === 'hold') return { story: 'holdStory', clip: FIELD_RESULTS.held.clip };
+  if (run.last === 'send') return confirmedBroadcast() ? { story: 'sentConfirmed', clip: FIELD_RESULTS.unified.clip }
+    : { story: 'sentUncertain', values: [fieldCopy(FIELD_VENUES[run.transmission?.venue])] };
+  if (run.last === 'wait') return { story: run.hold ? 'phaseWait' : 'waitStory' };
+  if (fieldGame.previous) return { story: 'rewindStory', values: [fieldCopy(fieldGame.previous)] };
+  return { story: 'startStory' };
+}
+
+function renderFieldAudio() {
+  const sound = fieldElement('field-sound');
+  setFieldText(sound.id, fieldGame.sound ? 'soundOn' : 'soundOff');
+  sound.setAttribute('aria-pressed', String(fieldGame.sound));
+  const voice = fieldElement('field-voice');
+  voice.hidden = !fieldStory().clip;
+  setFieldText(voice.id, fieldAudio ? 'stop' : fieldAudioError ? 'audioError' : 'listen');
+}
+
+function stopFieldAudio() {
+  const player = fieldAudio;
+  fieldAudio = null;
+  player?.pause();
+}
+
+function playFieldAudio() {
+  const { clip } = fieldStory();
+  if (!clip) return;
+  stopFieldAudio();
+  fieldAudioError = false;
+  const player = fieldAudio = new Audio('./audio/' + clip + '.mp3');
+  const settle = (error = false) => {
+    if (fieldAudio !== player) return;
+    fieldAudio = null;
+    fieldAudioError = error;
+    renderFieldAudio();
+  };
+  player.addEventListener('ended', () => settle(), { once: true });
+  player.addEventListener('error', () => settle(true), { once: true });
+  player.play().catch(() => settle(true));
+  renderFieldAudio();
+}
+
+function renderFieldRooms() {
+  const run = fieldGame.run;
+  const outcome = fieldOutcome();
+  const shared = outcome === 'unified' ? 'bothDeparted' : outcome === 'held' ? 'bothDebrief'
+    : confirmedBroadcast() ? 'bothConfirmed' : '';
+  setFieldText('field-blue-status', shared || (outcome === 'split' ? 'blueSplit' : run.hold ? 'blueWaiting' : 'blueBefore'));
+  setFieldText('field-yellow-status', shared || (outcome === 'split' ? 'yellowSplit' : run.hold ? 'yellowWaiting' : 'yellowBefore'));
+  const scene = fieldStory();
+  fieldElement('field-rooms').dataset.speaker = scene.speaker ?? '';
+  setFieldText('field-story', scene.story, ...(scene.values ?? []));
+}
+
+function fieldExperiment() {
+  const outcome = fieldOutcome();
+  if (outcome === 'unified') return fieldGame.endings.includes('held') ? 'tryExplore' : 'tryHold';
+  if (!readThisRound('board')) return 'tryBoard';
+  if (!readThisRound('notice')) return 'tryNotice';
+  return 'tryMatch';
+}
+
+function renderFieldResult() {
+  const outcome = fieldOutcome();
+  fieldElement('field-result').hidden = !outcome;
+  if (!outcome) return;
+  const run = fieldGame.run;
+  const transmission = run.transmission;
+  setFieldText('field-result-title', FIELD_RESULTS[outcome].title);
+  setFieldText('field-result-story', FIELD_RESULTS[outcome].story);
+  setFieldText('field-cleared', 'cleared', fieldGame.endings.length);
+  const choice = run.hold && outcome !== 'unified' ? transmission ? 'resultSentHeld' : 'resultWaited'
+    : transmission ? 'resultSent' : 'resultNoCall';
+  setFieldText('field-result-choice', choice, fieldTime(transmission?.minute ?? 0), fieldCopy(FIELD_VENUES[transmission?.venue]));
+  setFieldText('field-result-next', fieldExperiment());
+  fieldElement('field-outcomes').replaceChildren(...Object.entries(FIELD_RESULTS).map(([kind, ending]) => {
+    const entry = fieldNode('li', fieldCopy(ending.title));
+    const seen = fieldGame.endings.includes(kind);
+    entry.dataset.seen = String(seen);
+    entry.setAttribute('aria-label', fieldCopy(ending.title) + ' · ' + fieldCopy(seen ? 'seen' : 'unseen'));
+    return entry;
+  }));
+}
+
+function advanceFieldDay(action, apply = null, cost = 1) {
+  if (fieldFinished()) return;
+  stopFieldAudio();
+  fieldAudioError = false;
+  apply?.();
+  const run = fieldGame.run;
+  run.elapsed = Math.min(FIELD_LIMIT, run.elapsed + cost);
+  run.last = action;
+  const outcome = fieldOutcome();
+  if (outcome && !fieldGame.endings.includes(outcome)) fieldGame.endings.push(outcome);
+  saveFieldDay();
+  renderFieldDay();
+  if (outcome) {
+    fieldElement('field-result-title').focus({ preventScroll: true });
+    fieldElement('field-result').scrollIntoView({ block: 'nearest' });
+  } else {
+    const next = fieldElement('field-action-list').querySelector('.primary');
+    next?.focus({ preventScroll: true });
+    if (next && next.getBoundingClientRect().bottom > innerHeight) next.scrollIntoView({ block: 'end' });
+  }
+  if (fieldGame.sound) playFieldAudio();
+}
+
+function fieldActions() {
+  const run = fieldGame.run;
+  const remaining = FIELD_LIMIT - run.elapsed;
+  const finish = { id: 'finish', cost: remaining, perform: () => advanceFieldDay('finish', null, remaining),
+    title: run.hold && !confirmedBroadcast() ? 'finishWaitAction' : 'finishAction',
+    detail: run.hold && !confirmedBroadcast() ? 'finishWaitDetail' : 'finishDetail' };
+  if (confirmedBroadcast()) return { primary: 'finish', choices: [finish] };
+  const choices = Object.keys(FIELD_NOTES).filter((key) => !readThisRound(key) && (key !== 'notice' || run.elapsed >= NOTICE_TURN))
+    .map((key) => ({ id: key, ...FIELD_NOTES[key], cost: 1, perform: () => advanceFieldDay(key, () => {
+      run.read.push(key);
+      if (!fieldGame.notes.includes(key)) fieldGame.notes.push(key);
+    }) }));
+  if (!run.hold) choices.push({ id: 'hold', title: 'holdAction', detail: 'holdDetail', cost: 1,
+    perform: () => advanceFieldDay('hold', () => { run.hold = true; }) });
+  choices.push({ id: 'send', title: 'sendAction', detail: 'sendDetail', cost: 1, perform: openFieldSend });
+  choices.push({ id: 'wait', title: 'waitAction', detail: 'waitDetail', cost: 1, perform: () => advanceFieldDay('wait') });
+  if (run.hold || run.transmission) choices.push(finish);
+  const primary = hasFieldProof() ? 'send'
+    : run.elapsed === LAST_TURN ? run.hold ? 'finish' : 'hold'
+      : run.elapsed >= NOTICE_TURN && !readThisRound('notice') ? 'notice'
+        : run.elapsed >= NOTICE_TURN && !readThisRound('board') ? 'board' : choices[0].id;
+  return { primary, choices };
+}
+
+function renderFieldActions() {
+  fieldElement('field-actions').hidden = fieldFinished();
+  if (fieldFinished()) return;
+  const run = fieldGame.run;
+  const phase = confirmedBroadcast() ? 'phaseSent' : run.elapsed === LAST_TURN ? 'phaseLast'
+    : hasFieldProof() ? 'phaseMatch' : run.elapsed >= NOTICE_TURN && !readThisRound('notice') ? 'phaseFinal'
+      : run.hold ? 'phaseWait' : 'phaseGather';
+  setFieldText('field-phase', phase);
+  const { primary, choices } = fieldActions();
+  const order = [choices.find((choice) => choice.id === primary), ...choices.filter((choice) => choice.id !== primary)];
+  fieldElement('field-action-list').replaceChildren(...order.map((choice) => {
+    const button = fieldNode('button', '', 'field-action ' + (choice.id === primary ? 'primary' : 'utility'));
+    button.type = 'button';
+    button.dataset.fieldAction = choice.id;
+    button.append(fieldNode('strong', fieldCopy(choice.title)),
+      fieldNode('span', fieldCopy('cost', choice.cost), 'field-action-cost'), fieldNode('small', fieldCopy(choice.detail)));
+    button.addEventListener('click', choice.perform);
+    return button;
+  }));
+}
+
+function renderFieldDay() {
+  const minute = fieldGame.run.elapsed;
+  document.body.dataset.fieldProgress = String(minute > 0);
+  fieldElement('field-clock-label').parentElement.dataset.urgent = String(minute >= LAST_TURN && !fieldFinished());
+  const timer = fieldElement('field-time');
+  timer.textContent = fieldTime(minute);
+  timer.dateTime = timer.textContent;
+  setFieldText('field-budget', fieldFinished() ? 'timeEnd' : 'movesLeft', FIELD_LIMIT - minute);
+  setFieldText('field-loop', 'round', fieldGame.loop);
+  fieldElement('field-count').textContent = fieldGame.notes.length;
+  fieldElement('field-track').replaceChildren(...Array.from({ length: FIELD_LIMIT }, (_, index) =>
+    fieldNode('i', '', index < minute ? '' : index === LAST_TURN ? 'remaining deadline' : 'remaining')));
+  renderFieldRooms();
+  renderFieldAudio();
+  renderFieldResult();
+  renderFieldActions();
+}
+
+function openFieldNotebook() {
+  if (fieldDesk.open || fieldSend.open) return;
+  fieldElement('field-notebook-empty').hidden = Boolean(fieldGame.notes.length);
+  fieldElement('field-notes').replaceChildren(...fieldGame.notes.map((key) => {
+    const item = fieldNode('li');
+    const note = FIELD_NOTES[key];
+    item.append(fieldNode('h3', fieldCopy(note.title)), fieldNode('p', fieldCopy(readThisRound(key) ? 'thisRound' : 'previousRound'), 'field-note-status'),
+      fieldNode('p', fieldCopy(note.note)));
+    return item;
+  }));
+  fieldDesk.showModal();
+  fieldElement('field-notebook-close').focus();
+}
+
+function fieldSendSources() {
+  return ['guess', ...fieldGame.run.read, ...(hasFieldProof() ? ['official'] : [])];
+}
+
+function updateFieldSend() {
+  const source = fieldElement('field-reference').value;
+  const venue = fieldSend.querySelector('[name="field-venue"]:checked')?.value;
+  fieldElement('field-send-go').disabled = !source || !venue;
+  setFieldText('field-send-message', source && source !== 'official' ? 'sendUncertain'
+    : hasFieldProof() ? 'sendVerify' : fieldGame.run.elapsed < NOTICE_TURN ? 'noProofYet' : '');
+  const evidence = source === 'official' ? ['board', 'notice'] : Object.hasOwn(FIELD_NOTES, source) ? [source] : [];
+  const list = fieldElement('field-send-evidence');
+  list.hidden = !evidence.length;
+  list.replaceChildren(...evidence.flatMap((key) => {
+    const note = FIELD_NOTES[key];
+    return [fieldNode('dt', fieldCopy(note.title)), fieldNode('dd', fieldCopy(note.evidence ?? note.note))];
+  }));
+}
+
+function openFieldSend() {
+  if (fieldSend.open || fieldDesk.open || fieldFinished() || confirmedBroadcast()) return;
+  fieldElement('field-send-form').reset();
+  fieldSend.returnValue = '';
+  const labels = { guess: 'referenceGuess', official: 'referenceOfficial' };
+  fieldElement('field-reference').replaceChildren(new Option(fieldCopy('referencePrompt'), ''),
+    ...fieldSendSources().map((value) => new Option(fieldCopy(labels[value] ?? FIELD_NOTES[value]?.title), value)));
+  updateFieldSend();
+  fieldSend.showModal();
+  fieldSend.querySelector('[name="field-venue"]').focus();
+}
+
+fieldElement('field-notebook-open').addEventListener('click', openFieldNotebook);
+fieldElement('field-notebook-close').addEventListener('click', () => fieldDesk.close());
+fieldDesk.addEventListener('close', () => fieldElement('field-notebook-open').focus({ preventScroll: true }));
+fieldElement('field-send-close').addEventListener('click', () => fieldSend.close());
+fieldSend.addEventListener('close', () => {
+  if (fieldSend.returnValue !== 'sent') fieldElement('field-action-list').querySelector('[data-field-action="send"]')?.focus({ preventScroll: true });
+});
+fieldElement('field-send-form').addEventListener('change', updateFieldSend);
+fieldElement('field-send-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const venue = fieldSend.querySelector('[name="field-venue"]:checked')?.value;
+  const source = fieldElement('field-reference').value;
+  if (!fieldSend.open || fieldFinished() || confirmedBroadcast()
+    || !Object.hasOwn(FIELD_VENUES, venue) || !fieldSendSources().includes(source)) return;
+  const run = fieldGame.run;
+  fieldSend.close('sent');
+  advanceFieldDay('send', () => { run.transmission = { venue, source, minute: run.elapsed }; });
+});
+fieldElement('field-sound').addEventListener('click', () => {
+  fieldGame.sound = !fieldGame.sound;
+  if (!fieldGame.sound) stopFieldAudio();
+  saveFieldDay();
+  renderFieldAudio();
+});
+fieldElement('field-voice').addEventListener('click', () => {
+  if (!fieldAudio) { playFieldAudio(); return; }
+  stopFieldAudio();
+  renderFieldAudio();
+});
+fieldElement('field-rewind').addEventListener('click', () => {
+  if (!fieldFinished()) return;
+  stopFieldAudio();
+  fieldAudioError = false;
+  fieldGame.previous = fieldExperiment();
+  fieldGame.loop += 1;
+  fieldGame.run = freshFieldRun();
+  saveFieldDay();
+  renderFieldDay();
+  window.scrollTo(0, 0);
+  fieldElement('field-action-list').querySelector('.primary')?.focus({ preventScroll: true });
+});
+fieldElement('field-language').addEventListener('click', () => {
+  fieldGame.language = fieldGame.language === 'ko' ? 'en' : 'ko';
+  const url = new URL(location.href);
+  url.searchParams.set('lang', fieldGame.language);
+  history.replaceState(null, '', url);
+  saveFieldDay();
+  renderFieldLanguage();
+  renderFieldDay();
+});
+
+const existingFieldOutcome = fieldOutcome();
+if (existingFieldOutcome && !fieldGame.endings.includes(existingFieldOutcome)) fieldGame.endings.push(existingFieldOutcome);
+renderFieldLanguage();
+renderFieldDay();
+saveFieldDay();
+if ('serviceWorker' in navigator) window.addEventListener('load', () => {
+  navigator.serviceWorker.register('./school-sw-v33.js', { updateViaCache: 'none' });
+});
