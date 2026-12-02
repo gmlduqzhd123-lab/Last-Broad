@@ -70,7 +70,7 @@ function loadFieldDay() {
     const run = saved.run;
     if (!Number.isInteger(run?.elapsed) || run.elapsed < 0 || run.elapsed > FIELD_LIMIT) return fresh;
     const read = normalizeNotes(run.read);
-    const last = [...Object.keys(FIELD_NOTES), 'hold', 'send', 'wait', 'finish'];
+    const last = [...Object.keys(FIELD_NOTES), 'rooms', 'hold', 'send', 'wait', 'finish'];
     if (run.elapsed === FIELD_LIMIT && read.includes('blue') && read.includes('yellow') && !run.hold && !run.transmission) last.push('reconstruct');
     const transmission = normalizeTransmission(run.transmission, run.elapsed);
     const hold = run.hold === true;
@@ -138,6 +138,7 @@ function saveFieldDay() {
 }
 
 const readThisRound = (key) => fieldGame.run.read.includes(key);
+const firstFieldChoice = () => fieldGame.loop === 1 && fieldGame.run.elapsed === 0 && !fieldGame.run.goal;
 const hasFieldProof = () => readThisRound('board') && readThisRound('notice');
 const confirmedBroadcast = () => fieldGame.run.transmission?.source === 'official'
   && fieldGame.run.transmission.venue === 'gym' && hasFieldProof();
@@ -190,6 +191,7 @@ function fieldStory() {
   if (run.last === 'reconstruct') return { story: 'originalScene', clip: 'field-original-yellow', speaker: 'yellow' };
   if (run.goal === 'split' && !run.last) return { story: 'originalOpening' };
   if (run.goal && !run.last) return { story: FIELD_GOALS[run.goal].first };
+  if (firstFieldChoice()) return { story: 'fieldOpeningStory', speaker: 'both' };
   if (run.last === 'send' && run.transmission) {
     const reply = fieldReply(run.transmission.venue, run.transmission.source);
     if (reply) return reply;
@@ -201,6 +203,7 @@ function fieldStory() {
     return { story: 'splitVoice', clip: FIELD_RESULTS.split.clip };
   }
   if (FIELD_NOTES[run.last]) return FIELD_NOTES[run.last];
+  if (run.last === 'rooms') return { story: 'fieldOpeningHearReaction', speaker: 'both' };
   if (run.last === 'hold') return { story: 'replyOnHold', speaker: 'yellow' };
   if (run.last === 'wait') return { story: run.hold ? 'phaseWait' : 'waitStory' };
   if (fieldGame.previous) return { story: 'rewindStory', values: [fieldCopy(fieldGame.previous)] };
@@ -262,8 +265,20 @@ function renderFieldRooms() {
   const call = briefing?.beat === 'call';
   const shared = outcome === 'unified' ? 'bothDeparted' : outcome === 'held' ? 'bothDebrief'
     : call ? briefing.kind === 'hold' ? 'liveWaitReply' : 'liveAwaiting' : confirmedBroadcast() ? 'bothConfirmed' : '';
-  setFieldText('field-blue-status', shared || (outcome === 'split' ? 'blueSplit' : run.hold ? 'blueWaiting' : 'blueBefore'));
-  setFieldText('field-yellow-status', shared || (outcome === 'split' ? 'yellowSplit' : run.hold ? 'yellowWaiting' : 'yellowBefore'));
+  let blue = shared || (outcome === 'split' ? 'blueSplit' : run.hold ? 'blueWaiting' : 'blueBefore');
+  let yellow = shared || (outcome === 'split' ? 'yellowSplit' : run.hold ? 'yellowWaiting' : 'yellowBefore');
+  if (firstFieldChoice()) {
+    blue = 'fieldOpeningBlue';
+    yellow = 'fieldOpeningYellow';
+  } else if (run.last === 'rooms' && !outcome) {
+    blue = run.hold ? 'fieldOpeningBlueHeardHeld' : 'fieldOpeningBlueHeard';
+    yellow = run.hold ? 'fieldOpeningYellowHeardHeld' : 'fieldOpeningYellowHeard';
+  } else if (briefing?.beat === 'reply') {
+    blue = briefing.kind === 'hold' ? 'blueHoldReply' : 'blueProofReply';
+    yellow = briefing.kind === 'hold' ? 'yellowHoldReply' : 'yellowProofReply';
+  }
+  setFieldText('field-blue-status', blue);
+  setFieldText('field-yellow-status', yellow);
   const scene = fieldStory();
   fieldElement('field-rooms').dataset.speaker = scene.speaker ?? '';
   const status = fieldElement('field-live-status');
@@ -420,6 +435,15 @@ function displayFieldTurn() {
   if (fieldGame.sound) playFieldAudio();
 }
 
+function readFieldClues(action, clues) {
+  advanceFieldDay(action, () => {
+    for (const clue of clues) {
+      if (!readThisRound(clue)) fieldGame.run.read.push(clue);
+      if (!fieldGame.notes.includes(clue)) fieldGame.notes.push(clue);
+    }
+  });
+}
+
 function fieldActions() {
   const run = fieldGame.run;
   const remaining = FIELD_LIMIT - run.elapsed;
@@ -428,10 +452,7 @@ function fieldActions() {
     detail: run.hold && !confirmedBroadcast() ? 'finishWaitDetail' : 'finishDetail' };
   if (confirmedBroadcast()) return { primary: 'finish', choices: [finish] };
   const choices = Object.keys(FIELD_NOTES).filter((key) => !readThisRound(key) && (key !== 'notice' || run.elapsed >= NOTICE_TURN))
-    .map((key) => ({ id: key, ...FIELD_NOTES[key], cost: 1, perform: () => advanceFieldDay(key, () => {
-      run.read.push(key);
-      if (!fieldGame.notes.includes(key)) fieldGame.notes.push(key);
-    }) }));
+    .map((key) => ({ id: key, ...FIELD_NOTES[key], cost: 1, perform: () => readFieldClues(key, [key]) }));
   if (isFieldReconstruction()) {
     const next = !readThisRound('blue') ? 'blue' : !readThisRound('yellow') ? 'yellow' : 'reconstruct';
     if (next === 'reconstruct') return { primary: '', choices: [] };
@@ -439,12 +460,17 @@ function fieldActions() {
     record.title = next === 'blue' ? 'readOriginalBlue' : 'readOriginalYellow';
     return { primary: next, choices: [record] };
   }
-  if (!run.hold) choices.push({ id: 'hold', title: 'holdAction', detail: 'holdDetail', cost: 1,
+  const hold = { id: 'hold', title: 'holdAction', detail: 'holdDetail', cost: 1,
     perform: () => advanceFieldDay('hold', () => {
       run.hold = true;
       run.holdMinute = run.elapsed;
       run.briefing = { kind: 'hold', beat: 'call' };
-    }) });
+    }) };
+  const rooms = { id: 'rooms', title: 'fieldOpeningHear', detail: 'fieldOpeningHearDetail', cost: 1,
+    perform: () => readFieldClues('rooms', ['blue', 'yellow']) };
+  if (firstFieldChoice()) return { primary: 'hold', choices: [hold, rooms] };
+  if (!run.hold) choices.push(hold);
+  if (fieldGame.loop === 1 && run.elapsed === 1 && run.last === 'hold') choices.push(rooms);
   if (run.transmission) choices.push({ id: 'review', title: 'reviewAction', detail: 'reviewDetail', cost: 0,
     perform: () => openFieldNotebook(true) });
   choices.push({ id: 'send', title: run.transmission ? 'correctAction' : 'sendAction', detail: 'sendDetail', cost: 1,
@@ -456,7 +482,8 @@ function fieldActions() {
       : run.transmission && !readThisRound('board') ? 'board'
         : run.elapsed >= NOTICE_TURN && !readThisRound('notice') ? 'notice'
           : run.elapsed >= NOTICE_TURN && !readThisRound('board') ? 'board' : choices[0].id;
-  return { primary: fieldRewindAction(choices) || primary, choices };
+  const openingNext = choices.includes(rooms) ? 'rooms' : '';
+  return { primary: fieldRewindAction(choices) || openingNext || primary, choices };
 }
 
 function fieldRewindAction(choices) {
@@ -469,7 +496,8 @@ function fieldRewindAction(choices) {
   if (previous === 'tryHold' && run.last === 'hold') return 'finish';
   if (first && previous === 'tryExplore') return 'blue';
   if (first && (previous === 'tryMatch' || previous === 'tryBoard')) return 'board';
-  const waitingForNotice = (run.goal === 'unified' && readThisRound('board')) || (first && previous === 'tryNotice')
+  const waitingForNotice = (readThisRound('board') && (run.goal === 'unified' || (fieldGame.loop === 1 && confirmedOriginalDirections() === 2)))
+    || (first && previous === 'tryNotice')
     || (previous === 'tryMatch' && run.last === 'board');
   if (waitingForNotice && run.elapsed < NOTICE_TURN) {
     const cost = NOTICE_TURN - run.elapsed;
@@ -493,6 +521,8 @@ function renderFieldActions() {
       : run.hold ? 'phaseWait' : 'phaseGather';
   setFieldText('field-phase', phase);
   const { primary, choices } = fieldActions();
+  if (firstFieldChoice()) setFieldText('field-phase', 'fieldOpeningChoice');
+  else if (primary === 'waitForNotice') setFieldText('field-phase', 'fieldWaitNoticeCue');
   if (isFieldReconstruction()) setFieldText('field-phase', primary === 'blue' ? 'goalBlueFirst'
     : primary === 'yellow' ? 'goalYellowNext' : 'goalViewOriginal');
   const order = primary ? [choices.find((choice) => choice.id === primary), ...choices.filter((choice) => choice.id !== primary)] : [];
@@ -518,6 +548,8 @@ function renderFieldActions() {
 
 function renderFieldDay() {
   const minute = fieldGame.run.elapsed;
+  const opening = firstFieldChoice();
+  document.body.dataset.fieldOpening = String(opening);
   document.body.dataset.fieldProgress = String(minute > 0);
   const timer = fieldElement('field-time');
   timer.closest('.field-clock').dataset.urgent = String(minute >= LAST_TURN && !fieldFinished());
@@ -527,7 +559,8 @@ function renderFieldDay() {
   setFieldText('field-budget', reconstruction ? 'originalProgress' : fieldFinished() ? 'timeEnd' : 'movesLeft',
     reconstruction ? confirmedOriginalDirections() : FIELD_LIMIT - minute);
   setFieldText('field-loop', 'round', fieldGame.loop);
-  setFieldText('field-goal', fieldGame.run.goal ? FIELD_GOALS[fieldGame.run.goal].question : 'goal');
+  setFieldText('field-title', opening ? 'fieldOpeningTitle' : 'title');
+  setFieldText('field-goal', opening ? 'fieldOpeningGoal' : fieldGame.run.goal ? FIELD_GOALS[fieldGame.run.goal].question : 'goal');
   if (fieldGame.run.last === 'reconstruct') setFieldText('field-goal', 'goalOriginal');
   setFieldText('field-clock-label', reconstruction ? 'originalClock' : 'departure');
   fieldElement('field-goal-open').hidden = fieldFinished() || Boolean(currentFieldBriefing()) || Boolean(fieldGame.run.goal) || !missingFieldGoal();
@@ -857,5 +890,5 @@ renderFieldLanguage();
 renderFieldDay();
 saveFieldDay();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
-  navigator.serviceWorker.register('./school-sw-v36.js', { updateViaCache: 'none' });
+  navigator.serviceWorker.register('./school-sw-v37.js', { updateViaCache: 'none' });
 });

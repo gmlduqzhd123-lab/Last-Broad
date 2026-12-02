@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=36">
-  <script defer src="./school-copy.js?v=36"></script>
-  <script defer src="./school.js?v=36"></script>
+  <link rel="stylesheet" href="./school.css?v=37">
+  <script defer src="./school-copy.js?v=37"></script>
+  <script defer src="./school.js?v=37"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -51,7 +51,30 @@
     </div>
   </header>
 
-  <main class="shell" id="game">
+  <main class="shell first-broadcast" id="first-broadcast" aria-labelledby="first-broadcast-title" hidden>
+    <section class="first-broadcast-scene" id="first-broadcast-scene">
+      <div class="first-broadcast-meta">
+        <time datetime="12:40">12:40</time>
+        <strong id="first-broadcast-status" role="status"></strong>
+      </div>
+      <h1 id="first-broadcast-title" data-t="title">정답이 먼저 나갔다</h1>
+      <p class="first-broadcast-role" data-t="firstBroadcastRole">너는 5학년 방송 당번. 두 반이 문제보다 정답을 먼저 들었어.</p>
+      <div class="first-broadcast-rooms" aria-live="polite">
+        <div class="first-room first-room-blue">
+          <strong data-t="classroomBlue">파랑 교실</strong>
+          <p id="first-broadcast-blue"></p>
+        </div>
+        <div class="first-room first-room-yellow">
+          <strong data-t="classroomYellow">노랑 교실</strong>
+          <p id="first-broadcast-yellow"></p>
+        </div>
+      </div>
+      <p id="first-broadcast-jiu" class="first-broadcast-jiu" data-t="firstBroadcastJiu" hidden></p>
+      <button class="primary" id="first-broadcast-action" type="button" data-t="firstBroadcastPause">발표 잠깐 멈추기</button>
+    </section>
+  </main>
+
+  <main class="shell" id="game" hidden>
     <div class="mobile-status" id="mobile-status">
       <div class="mobile-clock-slot" id="mobile-clock-slot"></div>
       <div class="play-tools" id="mobile-play-tools"></div>
@@ -178,6 +201,7 @@
             <div id="opening-monitor"></div>
             <div id="opening-action"></div>
           </div>
+          <div class="guided-action" id="guided-action"></div>
         </div>
       </section>
 
@@ -261,6 +285,9 @@
           <div class="action-heading"><h2 id="choices-heading">지금 할 일</h2><button class="utility small" id="review" type="button" data-t="review" hidden>회차 기록</button></div>
           <p id="backup-deadline-note" data-t="finalBackupNote" hidden>남은 행동 1회. 지금 방송해야 두 교실이 새 문제를 풀 수 있어요.</p>
           <div id="actions-home"><div class="actions" id="actions"></div></div>
+          <details id="guided-other-actions" class="guided-other-actions" hidden>
+            <summary class="utility" data-t="otherActions">다른 행동</summary>
+          </details>
         </section>
 
         <section class="ending" id="ending" hidden aria-labelledby="ending-title">
@@ -287,6 +314,7 @@
           <div class="turn-review" id="ending-turn-review" hidden>
             <div>
               <p><strong data-t="turnChoiceLabel">이번 선택</strong> <span id="ending-choice"></span></p>
+              <p><strong data-t="turnEffectLabel">두 교실의 변화</strong> <span id="ending-effect"></span></p>
               <p><strong data-t="turnExperimentLabel">다음에 해 볼 행동</strong> <span id="ending-experiment"></span></p>
             </div>
             <button class="utility" id="ending-records-open" type="button" data-t="endingRecords" aria-haspopup="dialog">결말 기록</button>
@@ -335,9 +363,9 @@
       <div class="mobile-primary-actions" id="mobile-primary-actions"></div>
       <button class="utility" id="other-actions-open" type="button" data-t="otherActions" aria-haspopup="dialog" aria-controls="other-actions-dialog" hidden>다른 행동</button>
     </div>
-    <noscript><p>게임을 플레이하려면 브라우저의 JavaScript를 켜 주세요.</p></noscript>
     <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>
   </main>
+  <noscript><p class="shell">게임을 플레이하려면 브라우저의 JavaScript를 켜 주세요.</p></noscript>
 
   <dialog id="intro" aria-labelledby="intro-title" class="intro">
     <div class="intro-view" id="intro-view">
@@ -385,6 +413,7 @@
       <ol id="journal-clues" class="clues"></ol>
       <section id="compare-area" class="compare" aria-labelledby="compare-title">
         <h3 id="compare-title" data-t="compareTitle" tabindex="-1">녹음 두 개를 대조하기</h3>
+        <p id="compare-queue-note" class="compare-queue-note" data-t="compareQueueNote" hidden></p>
         <p id="recording-missing" data-t="recordingMissing" hidden>방송실에서 아침 연습 원본을 찾으면 두 소리를 비교할 수 있어요.</p>
         <div class="compare-result" id="compare-result" hidden>
           <p id="compare-feedback" role="status" tabindex="-1"></p>
@@ -465,6 +494,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v36.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v37.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>

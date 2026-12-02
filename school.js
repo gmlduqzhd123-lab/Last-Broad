@@ -131,14 +131,15 @@ function readIncidentCheckpoint(position) {
 
 function load() {
   const fresh = {
-    version: 2, loop: 1, known: ['future'], unlocked: [], compared: false, proofMicOff: false, seen: false, epilogueSeen: false,
+    version: 2, loop: 1, known: ['future'], unlocked: [], compared: false, proofMicOff: false, seen: false,
+    firstBroadcastHeld: false, epilogueSeen: false,
     language: 'ko', sound: false, previous: null, leakOrigin: '', journalPositions: {}, journalLastClip: '',
     endingRecords: {}, epilogueProgress: 'record', run: newRun(),
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!saved || (saved.version !== 1 && saved.version !== fresh.version)) return fresh;
-    for (const flag of ['compared', 'proofMicOff', 'seen', 'sound', 'epilogueSeen']) fresh[flag] = saved[flag] === true;
+    for (const flag of ['compared', 'proofMicOff', 'seen', 'sound', 'epilogueSeen', 'firstBroadcastHeld']) fresh[flag] = saved[flag] === true;
     if (saved.language === 'en') fresh.language = 'en';
     if (Number.isSafeInteger(saved.loop) && saved.loop > 0) fresh.loop = saved.loop;
     if (JOURNAL_CLIPS.has(saved.journalLastClip)) fresh.journalLastClip = saved.journalLastClip;
@@ -1425,6 +1426,8 @@ const retryEnvelopeAirtime = () => ['logBackupAirtimeMissed', 'logBackupVoluntar
 const openingTurn = () => game.loop === 1 && game.run.elapsed === 0 && !game.run.outcome;
 const openingMicTest = () => game.loop === 1 && game.run.elapsed === 1 && game.run.message === 'micMessage'
   && !game.run.mic && !known('schedule');
+const openingInvestigation = () => game.loop === 1 && game.run.elapsed < CUE_TIME
+  && ['scheduleMessage', 'practiceMessage'].includes(game.run.message);
 const lateQueueInspection = () => !game.run.outcome && game.run.elapsed === CUE_TIME - 1
   && game.run.message === 'scheduleMessage';
 const missingEndingGoals = () => Object.keys(LOOP_GOALS).filter((goal) => !game.unlocked.includes(goal));
@@ -1569,7 +1572,12 @@ function actionChoices() {
     if (!known('practice')) offer('practice', 'practiceDetail', () => step('practiceMessage', () => learn('practice')), false,
       r.message === 'scheduleMessage' ? 'queueFindOriginal' : 'practice');
     if (!known('proof') && known('practice') && known('schedule')) {
-      const choice = known('leak') ? { id: 'check', detail: 'checkDetail', run: openJournal, free: true }
+      const choice = known('leak') ? { id: 'check', detail: 'checkDetail', run: () => {
+        openJournal();
+        const title = $('compare-title');
+        title.scrollIntoView({ block: 'start' });
+        title.focus({ preventScroll: true });
+      }, free: true }
         : { id: 'findExcerpt', detail: 'findExcerptDetail', run: () => {
           playMonitor();
           $('save-excerpt').focus();
@@ -1617,8 +1625,10 @@ function renderChoices() {
   const r = game.run;
   const lastChance = lastBackupChance(r);
   const openingAction = $('opening-action');
+  const storyAction = $('guided-action');
   const announcementAction = $('announcement-action');
   openingAction?.replaceChildren();
+  storyAction.replaceChildren();
   announcementAction.replaceChildren();
   $('choices').hidden = Boolean(r.outcome || r.handoffPending || gradingQuiz() || (r.questionDelivered && !r.classroomAnswersReady));
   text('choices-heading', lastChance ? 'finalBackupTitle' : 'actions');
@@ -1644,7 +1654,7 @@ function renderChoices() {
     button.dataset.action = id;
     button.dataset.primary = String(index === 0);
     const title = node('span', '', 'action-top');
-    title.append(node('strong', t(label)), node('small', t(free ? 'noCost' : cost === 1 ? 'one' : 'actionCount', cost)));
+    title.append(node('strong', t(label)), node('small', t(free ? 'noCost' : cost === 1 ? 'oneActionClock' : 'actionClock', cost)));
     const warning = ['handoffClueCost', 'finalClueCost', 'muteDeadlineDetail'].includes(detail);
     button.append(title, node('span', t(detail), warning ? 'action-detail action-warning' : 'action-detail'));
     if (!free && id !== 'swap' && r.elapsed + cost === CUE_TIME) {
@@ -1667,6 +1677,9 @@ function renderChoices() {
       button.setAttribute('aria-describedby', 'scene-line opening-record-copy');
       openingAction.append(button);
     }
+  } else if (openingInvestigation()) {
+    const next = primaryAction();
+    if (next && ['practice', 'check', 'swap'].includes(next.dataset.action)) storyAction.append(next);
   }
 }
 
@@ -1797,7 +1810,10 @@ function renderClassrooms(view) {
     const arrived = phase === 'ready' || (phase === 'first' && team === 'yellow');
     const state = arrived ? 'accepted' : phase === 'received' ? 'received' : 'solving';
     $(team + '-classroom').dataset.state = state;
-    text(team + '-classroom-status', arrived ? 'classroomAnswerIn' : phase === 'received' ? 'classroomHeard' : 'classroomSolving');
+    const received = kind === 'backup'
+      ? (team === 'blue' ? 'blueHeardNewQuestion' : 'yellowHeardNewQuestion')
+      : (team === 'blue' ? 'blueHeardFinalQuestion' : 'yellowHeardFinalQuestion');
+    text(team + '-classroom-status', arrived ? 'classroomAnswerIn' : phase === 'received' ? received : 'classroomSolving');
   }
   const captions = {
     received: 'classroomBothHeard',
@@ -2243,6 +2259,7 @@ function renderEnding(live) {
   const choice = { clean: 'turnChoiceClean', backup: 'turnChoiceBackup', held: 'turnChoiceHeld' }[r.outcome];
   text('ending-choice', ending.story === 'endHeldMissedAirtime' ? 'turnChoiceNoAirtime'
     : ending.decision === 'endHeldMissedDeparture' ? 'turnChoiceDeparture' : choice);
+  text('ending-effect', { clean: 'turnEffectClean', backup: 'turnEffectBackup', held: 'turnEffectHeld' }[r.outcome]);
   const experiment = endingExperiment(r);
   text('ending-experiment', experiment.tip);
   const remaining = [experiment.goal, ...missingEndingGoals().filter((goal) => goal !== experiment.goal)].filter(Boolean);
@@ -2327,7 +2344,13 @@ function renderMobileControls(focused) {
   if (!mobileActions) return;
   const actions = $('actions');
   const otherButton = $('other-actions-open');
-  const actionsSlot = $(mobileClock.matches && otherActions?.open ? 'other-actions-list' : 'actions-home');
+  const guidedMenu = $('guided-other-actions');
+  const desktopGuide = !mobileClock.matches && actions.childElementCount > 0
+    && Boolean($('opening-action').children.length || $('guided-action').children.length);
+  guidedMenu.hidden = !desktopGuide;
+  if (!desktopGuide) guidedMenu.open = false;
+  const actionsSlot = $(mobileClock.matches && otherActions?.open ? 'other-actions-list'
+    : desktopGuide ? 'guided-other-actions' : 'actions-home');
   if (actionsSlot && actions.parentElement !== actionsSlot) actionsSlot.append(actions);
   if (!mobileClock.matches) {
     if (otherActions?.open) otherActions.close('resize');
@@ -2389,6 +2412,7 @@ function revealPanel(panel, includeDesktop = false) {
 }
 
 function render() {
+  if (renderFirstBroadcast()) return;
   const focused = document.activeElement;
   const wasRelay = document.body.dataset.relay === 'true';
   restoreMobileControls();
@@ -2691,7 +2715,9 @@ function renderJournal() {
     button.setAttribute('aria-describedby', heading.id);
     button.addEventListener('click', () => toggleComparisonRecording(id));
     controls.append(full, listen, button);
-    sample.append(heading, controls);
+    const tail = node('details', '', 'recording-transcript');
+    tail.append(node('summary', t('recordingTailRead')), node('p', t(RECORDING_TAILS[id].caption)));
+    sample.append(heading, controls, tail);
     return sample;
   }));
   const listenOnly = known('leak') && !known('practice');
@@ -2736,6 +2762,7 @@ function renderComparison() {
     button.hidden = !canSelect;
   }
   $('compare-prompt')?.toggleAttribute('hidden', !canSelect);
+  $('compare-queue-note').hidden = needsQueue || proven;
   $('proof-path')?.toggleAttribute('hidden', !proven);
   $('journal-swap')?.toggleAttribute('hidden', !proven || !actionButton('swap'));
   $('compare').disabled = !canSelect || selected.size !== 2;
@@ -3215,26 +3242,20 @@ function tickIntro(now) {
   $('intro-progress').value = elapsed;
   intro.frame = requestAnimationFrame(tickIntro);
 }
-function openIntro(replay = false) {
+function openIntro() {
   stopAudio();
-  intro = { started: performance.now(), shot: null, frame: 0, replay };
-  text('intro-start', replay ? 'resume' : 'start');
+  intro = { started: performance.now(), shot: null, frame: 0 };
+  text('intro-start', 'resume');
   $('intro').showModal();
   tickIntro(performance.now());
 }
 function closeIntro() {
   if (!intro) return;
   cancelAnimationFrame(intro.frame);
-  const { replay, shot } = intro;
   intro = null;
-  if (replay || shot.clip !== 'opening') stopAudio();
-  game.seen = true;
-  save();
+  stopAudio();
   $('intro').close();
-  if (!replay && game.run.elapsed === 0 && !game.run.outcome) {
-    $('monitor').focus({ preventScroll: true });
-    if (shot.clip !== 'opening' && shot.at < 12100) playAudio('opening');
-  }
+  $('menu').querySelector('summary')?.focus({ preventScroll: true });
 }
 $('intro-start').addEventListener('click', closeIntro);
 $('intro').addEventListener('cancel', (event) => { event.preventDefault(); closeIntro(); });
@@ -3242,7 +3263,44 @@ $('intro-sound').addEventListener('click', () => {
   toggleSound();
   if (game.sound && intro?.shot?.clip) playAudio(intro.shot.clip);
 });
-$('replay-intro').addEventListener('click', () => { $('menu').open = false; openIntro(true); });
+$('replay-intro').addEventListener('click', () => { $('menu').open = false; openIntro(); });
+
+function renderFirstBroadcast() {
+  const first = !game.seen && openingTurn();
+  document.body.dataset.firstBroadcast = String(first);
+  $('first-broadcast').hidden = !first;
+  $('game').hidden = first;
+  if (!first) return false;
+  const held = game.firstBroadcastHeld;
+  $('first-broadcast-scene').dataset.held = String(held);
+  text('first-broadcast-status', held ? 'firstBroadcastPaused' : 'firstBroadcastPending');
+  text('first-broadcast-blue', held ? 'firstBroadcastBlueHeld' : 'firstBroadcastBlue');
+  text('first-broadcast-yellow', held ? 'firstBroadcastYellowHeld' : 'firstBroadcastYellow');
+  $('first-broadcast-jiu').hidden = !held;
+  text('first-broadcast-action', held ? 'firstBroadcastRewind' : 'firstBroadcastPause');
+  renderSound();
+  return true;
+}
+
+$('first-broadcast-action').addEventListener('click', () => {
+  if ($('first-broadcast').hidden) return;
+  if (!game.firstBroadcastHeld) {
+    game.firstBroadcastHeld = true;
+    save();
+    renderFirstBroadcast();
+    playAudio('yellowReply');
+    return;
+  }
+  game.seen = true;
+  game.firstBroadcastHeld = false;
+  learn('leak');
+  game.leakOrigin = 'future';
+  save();
+  render();
+  window.scrollTo(0, 0);
+  primaryAction()?.focus({ preventScroll: true });
+  playAudio('opening');
+});
 
 function renderLanguage() {
   document.documentElement.lang = game.language;
@@ -3335,4 +3393,3 @@ window.addEventListener('pageshow', () => {
   if (lateQueueInspection()) revealPanel($('scene'));
 });
 save();
-if (!game.seen) openIntro();
