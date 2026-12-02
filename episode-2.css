@@ -22,7 +22,7 @@
 .field-clock-tools button { font-size: .87rem; padding-inline: 8px; }
 .field-clock time { color: var(--gold); font: 800 clamp(1.4rem, 4vw, 2rem)/1 var(--mono); }
 .field-clock[data-urgent="true"] time { color: var(--red); }
-#field-budget, #field-clock-label { color: var(--mint); font-size: .83rem; line-height: 1.2; }
+#field-budget, #field-clock-label, #field-deadline-reminder { color: var(--mint); font-size: .83rem; line-height: 1.2; }
 .field-clock-foot {
   grid-column: 1 / -1;
   display: flex;
@@ -30,6 +30,8 @@
   justify-content: space-between;
   gap: 5px 8px;
 }
+.field-clock-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+#field-deadline-reminder { color: var(--gold); font-weight: 750; }
 #field-goal-open { flex-shrink: 0; padding-inline: 8px; font-size: .82rem; }
 .field-clock .track .deadline { background: var(--red); }
 .field-clock .rewind-timeline li time { color: var(--gold); font: 750 .9rem/1.2 var(--mono); }
@@ -79,6 +81,7 @@
 .field-action-heading h2 { font-size: 1.12rem; }
 #field-phase { color: var(--mint); font-size: .84rem; margin-top: 2px; }
 .field-action-list { display: grid; gap: 6px; margin-top: 8px; }
+#field-other-list { margin: 0; align-content: start; }
 .field-action-dock .room-state-strip { flex-basis: 100%; }
 #field-result-status:empty { display: none; }
 .field-action {
@@ -187,7 +190,11 @@
 .field-send-evidence dt { color: var(--mint); font-size: .83rem; }
 .field-send-evidence dd { margin: 3px 0 8px; color: var(--paper); font-size: .86rem; }
 .field-send-evidence dd:last-child { margin-bottom: 0; }
+.field-send-evidence mark {
+  padding-inline: 2px; border-radius: 3px; color: #352417; background: var(--gold); font-weight: 800;
+}
 #field-send-message { color: var(--gold); font-size: .86rem; }
+#field-send-message:empty { display: none; }
 #field-predict-form { display: grid; gap: 6px; margin-top: 5px; }
 .field-prediction {
   min-inline-size: 0;
@@ -227,7 +234,7 @@
   .field-day main { padding-top: 6px; }
   .field-day .field-clock { margin-bottom: 7px; padding: 5px 7px; gap: 4px 6px; }
   .field-clock-tools button { font-size: .74rem; padding-inline: 5px; }
-  #field-budget, #field-clock-label { font-size: .73rem; }
+  #field-budget, #field-clock-label, #field-deadline-reminder { font-size: .76rem; }
   .field-layout { grid-template-columns: minmax(0, 1fr); gap: 7px; }
   .field-scene, .field-actions, .field-result { padding: 7px 8px; }
   .field-title-row { padding-bottom: 5px; }
@@ -251,8 +258,12 @@
   .field-action-dock .field-action { align-items: center; }
   .field-action-dock .field-action small { display: none; }
   .field-action-dock .decision-card small { display: block; }
+  #field-other-open { min-height: 44px; }
   .field-day:has(#field-quick-actions .decision-card) {
     padding-block-end: calc(192px + env(safe-area-inset-bottom));
+  }
+  .field-day:has(#field-other-open) {
+    padding-block-end: calc(240px + env(safe-area-inset-bottom));
   }
   .field-day:has(#field-live-actions .room-state-strip:not([hidden])) {
     padding-block-end: calc(150px + env(safe-area-inset-bottom));
@@ -268,4 +279,7 @@
   .field-comparison dl > div { padding: 5px; }
   .field-comparison dt { font-size: .85rem; }
   .field-comparison dd { line-height: 1.25; }
+  .field-send-body { gap: 6px; }
+  .field-send-evidence { padding: 5px 7px; }
+  .field-send-evidence dd { margin: 2px 0 5px; }
 }

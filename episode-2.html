@@ -7,10 +7,10 @@
   <meta name="description" content="한려 FM 2화. 8분을 되감아 5학년 두 교실에 같은 운동회 장소를 알려 주세요.">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=41">
-  <link rel="stylesheet" href="./episode-2.css?v=41">
-  <script defer src="./episode-2-copy.js?v=41"></script>
-  <script defer src="./episode-2.js?v=41"></script>
+  <link rel="stylesheet" href="./school.css?v=42">
+  <link rel="stylesheet" href="./episode-2.css?v=42">
+  <script defer src="./episode-2-copy.js?v=42"></script>
+  <script defer src="./episode-2.js?v=42"></script>
   <title>한려 FM 2화 · 두 반이 들은 안내가 달랐다</title>
 </head>
 <body class="field-day">
@@ -41,12 +41,16 @@
       </div>
       <div class="track" id="field-track" aria-hidden="true"></div>
       <div class="field-clock-foot">
-        <p id="field-clock-label" data-field-t="departure">08:40 · 두 반 출발</p>
+        <div class="field-clock-status">
+          <p id="field-clock-label" role="status">08:40 · 출발 예정</p>
+          <p id="field-deadline-reminder" data-field-t="rewindLastReminder" hidden>08:39 마지막 방송</p>
+        </div>
         <button class="utility" type="button" id="field-goal-open" hidden data-field-t="openRemainingGoal">남은 결말 보기</button>
       </div>
       <ol class="rewind-timeline" id="field-rewind-timeline" aria-label="되감은 뒤의 시각" hidden>
         <li><time datetime="08:32">08:32</time><span data-field-t="rewindHere">돌아온 시각</span></li>
         <li><time datetime="08:35">08:35</time><span data-field-t="rewindNotice">최종 공지</span></li>
+        <li><time datetime="08:39">08:39</time><span data-field-t="rewindLastBroadcast">마지막 방송</span></li>
         <li><time datetime="08:40">08:40</time><span data-field-t="rewindDeparture">출발 예정</span></li>
       </ol>
       <ol class="story-steps" id="field-steps" aria-label="이번 회차 진행 단계" hidden></ol>
@@ -58,7 +62,7 @@
           <div class="field-title-row">
             <p id="field-loop"></p>
             <h1 id="field-title" data-field-t="title">두 반이 들은 안내가 달랐다</h1>
-            <p id="field-goal" data-field-t="goal">08:40까지 오늘 장소를 확인해 두 교실에 함께 방송하자.</p>
+            <p id="field-goal" data-field-t="goal">08:39까지 오늘 장소를 확인해 두 교실에 방송하자.</p>
           </div>
           <figure class="relay-rooms field-rooms" id="field-rooms">
             <img src="./media/relay-classrooms.webp" alt="" width="1536" height="1024" fetchpriority="high">
@@ -187,25 +191,34 @@
     </section>
   </dialog>
 
+  <dialog id="field-other-dialog" aria-labelledby="field-other-title">
+    <div class="dialog-heading">
+      <div><h2 id="field-other-title" data-field-t="otherLastActions">다른 마지막 행동</h2>
+        <p data-field-t="lastBudget">08:39 · 남은 1행동</p></div>
+      <button class="utility" id="field-other-close" type="button" data-field-t="close">닫기</button>
+    </div>
+    <div class="dialog-body field-action-list" id="field-other-list"></div>
+  </dialog>
+
   <dialog id="field-send" aria-labelledby="field-send-title">
     <div class="dialog-heading">
-      <div><h2 id="field-send-title" data-field-t="sendTitle">두 교실에 안내 방송</h2>
+      <div><h2 id="field-send-title" data-field-t="sendTitle" tabindex="-1">두 교실에 안내 방송</h2>
         <p id="field-send-deadline" data-field-t="lastBudget" hidden>08:39 · 남은 1행동</p>
         <p id="field-send-help">장소와 방송의 근거를 고르세요. 방송에 1행동을 씁니다.</p></div>
     </div>
     <form id="field-send-form">
       <div class="dialog-body field-send-body">
+        <label class="field-reference">
+          <span data-field-t="referenceLabel">방송 근거</span>
+          <select id="field-reference" required></select>
+        </label>
+        <dl class="field-send-evidence" id="field-send-evidence" hidden></dl>
         <fieldset class="field-venue">
           <legend data-field-t="venueLabel">운동회 장소</legend>
           <label><input name="field-venue" type="radio" value="yard" required> <span data-field-t="venueYard">운동장</span></label>
           <label><input name="field-venue" type="radio" value="gym" required> <span data-field-t="venueGym">체육관</span></label>
         </fieldset>
-        <label class="field-reference">
-          <span data-field-t="referenceLabel">방송 근거</span>
-          <select id="field-reference" required></select>
-        </label>
         <p id="field-send-message" role="status"></p>
-        <dl class="field-send-evidence" id="field-send-evidence" hidden></dl>
       </div>
       <div class="dialog-actions">
         <p id="field-send-risk" role="status" hidden></p>
