@@ -7,10 +7,10 @@
   <meta name="description" content="한려 FM 2화. 8분을 되감아 5학년 두 교실에 같은 운동회 장소를 알려 주세요.">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=40">
-  <link rel="stylesheet" href="./episode-2.css?v=40">
-  <script defer src="./episode-2-copy.js?v=40"></script>
-  <script defer src="./episode-2.js?v=40"></script>
+  <link rel="stylesheet" href="./school.css?v=41">
+  <link rel="stylesheet" href="./episode-2.css?v=41">
+  <script defer src="./episode-2-copy.js?v=41"></script>
+  <script defer src="./episode-2.js?v=41"></script>
   <title>한려 FM 2화 · 두 반이 들은 안내가 달랐다</title>
 </head>
 <body class="field-day">
@@ -47,7 +47,7 @@
       <ol class="rewind-timeline" id="field-rewind-timeline" aria-label="되감은 뒤의 시각" hidden>
         <li><time datetime="08:32">08:32</time><span data-field-t="rewindHere">돌아온 시각</span></li>
         <li><time datetime="08:35">08:35</time><span data-field-t="rewindNotice">최종 공지</span></li>
-        <li><time datetime="08:40">08:40</time><span data-field-t="rewindDeparture">두 반 출발</span></li>
+        <li><time datetime="08:40">08:40</time><span data-field-t="rewindDeparture">출발 예정</span></li>
       </ol>
       <ol class="story-steps" id="field-steps" aria-label="이번 회차 진행 단계" hidden></ol>
     </section>
@@ -91,6 +91,7 @@
             <h2 id="field-result-title" tabindex="-1"></h2>
             <p id="field-cleared"></p>
           </div>
+          <div id="field-result-status"></div>
           <p id="field-result-story"></p>
           <ul id="field-reconstructed-predictions" aria-label="내 예상과 재현 결과" hidden></ul>
           <p class="field-recap"><strong data-field-t="yourChoice">이번 선택</strong> <span id="field-result-choice"></span></p>
@@ -108,6 +109,9 @@
         <div class="field-action-heading">
           <h2 id="field-actions-title" data-field-t="actions">지금 할 행동</h2>
           <p id="field-phase" role="status"></p>
+        </div>
+        <div id="field-decision-rooms" class="room-state-strip" role="status" aria-atomic="true" hidden>
+          <span data-team="blue"></span><span data-team="yellow"></span>
         </div>
         <div class="field-action-dock" id="field-quick-actions" hidden></div>
         <div class="field-action-list" id="field-action-list"></div>
@@ -187,7 +191,7 @@
     <div class="dialog-heading">
       <div><h2 id="field-send-title" data-field-t="sendTitle">두 교실에 안내 방송</h2>
         <p id="field-send-deadline" data-field-t="lastBudget" hidden>08:39 · 남은 1행동</p>
-        <p data-field-t="sendHelp">장소와 방송의 근거를 고르세요. 방송에 1행동을 씁니다.</p></div>
+        <p id="field-send-help">장소와 방송의 근거를 고르세요. 방송에 1행동을 씁니다.</p></div>
     </div>
     <form id="field-send-form">
       <div class="dialog-body field-send-body">
@@ -204,7 +208,7 @@
         <dl class="field-send-evidence" id="field-send-evidence" hidden></dl>
       </div>
       <div class="dialog-actions">
-        <p id="field-send-risk" data-field-t="sendLastRisk" role="status" hidden></p>
+        <p id="field-send-risk" role="status" hidden></p>
         <button class="utility" id="field-send-close" type="button" data-field-t="back">돌아가기</button>
         <button class="primary" id="field-send-go" type="submit" data-field-t="sendGo">두 교실에 송출</button>
       </div>

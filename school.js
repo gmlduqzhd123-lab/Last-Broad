@@ -126,6 +126,7 @@ const $ = (id) => document.getElementById(id);
 const clock = (elapsed) => '12:' + (32 + elapsed);
 const actionButton = (id) => document.querySelector(`[data-action="${id}"]`);
 const primaryAction = () => document.querySelector('[data-primary="true"]');
+const actionTitle = (button) => button?.querySelector('.action-top strong')?.textContent;
 
 function readIncidentCheckpoint(position) {
   if (!INCIDENT_BEATS.some((beat) => beat.phase === position?.phase)
@@ -2011,6 +2012,13 @@ function renderScene(live = liveEndingView()) {
   $('handoff-resume').disabled = handoffLoading;
   text('handoff-resume', handoffLoading ? 'archiveAudioLoading' : 'handoffResume', playbackTime(r.handoffCheckpoint ?? 0));
   $('handoff-student')?.toggleAttribute('hidden', !showStudent);
+  const handoffRooms = $('handoff-rooms');
+  handoffRooms.hidden = Boolean(r.outcome) || !r.leaked || !r.assigned;
+  if (!handoffRooms.hidden) {
+    const listening = handoffWaiting ? 'handoffRoomWaiting' : 'handoffRoomListening';
+    text('handoff-blue-state', 'roomState', t('classroomBlue'), t(r.handoffPending ? listening : 'handoffCardsDown'));
+    text('handoff-yellow-state', 'roomState', t('classroomYellow'), t(r.handoffPending ? listening : 'handoffWaitingQuestion'));
+  }
   const showFastWait = canStartBackup(r) && r.log.some((entry) => entry.text === 'logFastWait');
   $('fast-wait-summary')?.toggleAttribute('hidden', !showFastWait);
   $('pre-broadcast-line').hidden = !leadIn || waiting || inspectQueue || r.message === 'teacherEnvelopeReply';
@@ -2237,7 +2245,10 @@ function renderEnding(live) {
   $('ending-actions').hidden = paused || Boolean(live && !live.skip && !showingBackupOptions && !replay);
   $('ending-on-air').hidden = paused || !live || live.mic === 'off';
   $('ending-standby').hidden = !live?.standby;
-  $('hold-receipts').hidden = paused || r.outcome !== 'held' || endingScene?.beat === 'notice';
+  $('hold-receipts').hidden = paused || r.outcome !== 'held';
+  const hearingHold = endingScene?.beat === 'notice';
+  text('hold-blue-state', hearingHold ? 'roomState' : 'holdBlueReceipt', t('classroomBlue'), t('holdRoomListening'));
+  text('hold-yellow-state', hearingHold ? 'roomState' : 'holdYellowReceipt', t('classroomYellow'), t('holdRoomListening'));
   $('hold-dialogue').hidden = r.outcome !== 'held' || Boolean(live);
   const decision = $('hold-decision');
   if (decision) decision.hidden = true;
@@ -2308,15 +2319,17 @@ function renderBackupRoute() {
   route.hidden = Boolean(r.outcome || r.queued || (!r.assigned && activeGoal() !== 'backup'));
   if (route.hidden) return;
   if (r.elapsed < CUE_TIME) {
-    const action = primaryAction()?.dataset.action;
-    const now = action === 'mute' ? 'backupRouteMute' : action === 'waitUntilLeak' ? 'backupRouteFastWait'
-      : r.room === 'hall' ? 'backupRouteHallWait' : 'backupRouteStudioWait';
-    const line = t('backupRouteBefore', t(now));
+    const now = actionTitle(primaryAction());
+    if (!now) { route.hidden = true; return; }
+    const line = t('backupRouteBefore', now);
     if (route.textContent !== line) route.textContent = line;
     return;
   }
-  const next = canStartBackup(r) ? r.room === 'hall' ? 'backupRouteHallHandoff' : 'backupRouteHandoff'
-    : r.handoffPending ? handoffWaiting ? 'backupRouteResume' : 'backupRouteNotice'
+  if (canStartBackup(r)) {
+    text(route.id, 'backupRouteHandoff', actionTitle(actionButton('handoff')) ?? t('stepHandoff'));
+    return;
+  }
+  const next = r.handoffPending ? handoffWaiting ? 'backupRouteResume' : 'backupRouteNotice'
     : r.assigned && !r.backup && r.elapsed === CUE_TIME + 1 ? 'backupRouteEnvelope'
     : r.backup && !r.returned && r.elapsed <= CUE_TIME + 2 ? 'backupRouteReturn'
     : lastBackupChance(r) ? 'backupRouteAir' : 'backupRouteHold';
@@ -2330,26 +2343,46 @@ function renderQuizGuide() {
   timeline.hidden = r.elapsed !== 0 || Boolean(r.outcome);
   $('track').hidden = !timeline.hidden;
   const backupAvailable = r.assigned ? (r.handoffPending || r.backup || r.elapsed <= CUE_TIME + 1) : !missedBackup(r);
+  const action = primaryAction();
+  const id = action?.dataset.action;
+  const now = r.handoffPending && handoffWaiting ? $('handoff-resume').textContent : actionTitle(action);
   let labels = [];
   let current = 0;
+  let next;
   if (!r.outcome && !r.queued && backupAvailable && (r.assigned || activeGoal() === 'backup')) {
     labels = ['stepHandoff', 'stepEnvelope', 'stepBackupAir'];
     current = !r.assigned || r.handoffPending ? 0 : r.backup ? 2 : 1;
+    if (!r.assigned && id !== 'handoff') next = 'stepHandoff';
+    else if (id === 'getBackup') next = 'returnStudio';
+    else if (id === 'returnStudio') next = 'stepBackupAir';
   } else if (!r.outcome && consideringPrevention() && !preventionIsShort()) {
     labels = ['stepQueue', 'stepMatch', 'stepSwap'];
     current = !known('schedule') ? 0 : known('proof') ? 2 : 1;
+    if (id === 'mute') next = known('schedule') && !known('practice') ? 'stepOriginal' : labels[current];
+    else if (id === 'schedule' && !known('practice')) next = 'stepOriginal';
+    else if (id === 'practice' || id === 'findExcerpt') next = 'stepMatch';
+    else if (id === 'swap') next = 'stepQuestion';
   } else if (!r.outcome && r.queued) {
     labels = ['stepQuestion', 'stepGrade', 'stepWinner'];
     current = r.checked ? 2 : r.questionDelivered ? 1 : 0;
   }
-  steps.hidden = !labels.length;
-  steps.replaceChildren(...labels.map((label, index) => {
+  steps.hidden = !labels.length || !now;
+  if (steps.hidden) {
+    steps.replaceChildren();
+    return;
+  }
+  const upcoming = labels.slice(current + 1);
+  if (next && next !== upcoming[0]) upcoming.unshift(next);
+  const titles = [...labels.slice(0, current).map((label) => t(label)), now, ...upcoming.map((label) => t(label))];
+  steps.replaceChildren(...titles.map((title, index) => {
     const item = node('li');
     const state = index === current ? 'current' : index < current ? 'done' : index === current + 1 ? 'next' : 'later';
     item.dataset.state = state;
     if (state === 'current') item.setAttribute('aria-current', 'step');
-    if (state === 'current' || state === 'next') item.append(node('span', t(state === 'current' ? 'stepNow' : 'stepNext')));
-    item.append(document.createTextNode(t(label)));
+    if (state === 'current' || state === 'next') {
+      item.append(node('span', t(state === 'current' ? 'stepNow' : 'stepNext') + ' '));
+    }
+    item.append(document.createTextNode(title));
     return item;
   }));
 }
@@ -2820,6 +2853,10 @@ function toggleComparisonRecording(id) {
     if (selected.size === 2) selected.delete(selected.values().next().value);
     selected.add(id);
   }
+  refreshComparisonSelection();
+}
+
+function refreshComparisonSelection() {
   if (game.compared || comparisonFeedback) comparisonFeedback = 'pairChanged';
   if (game.compared) {
     game.compared = false;
@@ -2889,10 +2926,26 @@ function renderComparison() {
   $('compare-feedback').hidden = !feedback;
   text('compare-feedback', feedback);
   const wrongPair = feedback === 'pairNo';
+  const alternatives = RECORDINGS.filter((id) => known(id) && !selected.has(id));
   $('compare-relisten').hidden = !wrongPair;
   $('compare-relisten').replaceChildren(...(wrongPair ? [...selected].map((id) => {
     const item = node('div');
     item.append(node('p', shortTitle(id)), cluePlayback(RECORDING_TAILS[id], recordingTitle(id), 'recordingTailListen'));
+    if (alternatives.length) {
+      const replace = node('select', '', 'utility');
+      replace.setAttribute('aria-label', t('recordingReplaceLabel', t(RECORDING_LABELS[id])));
+      const prompt = new Option(t('recordingReplacePrompt'), '');
+      prompt.disabled = true;
+      replace.append(prompt, ...alternatives.map((source) => new Option(t(RECORDING_LABELS[source]), source)));
+      replace.value = '';
+      replace.addEventListener('change', () => {
+        if (!alternatives.includes(replace.value) || !selected.delete(id)) return;
+        selected.add(replace.value);
+        refreshComparisonSelection();
+        $('compare').focus();
+      });
+      item.append(replace);
+    }
     return item;
   }) : []));
 }

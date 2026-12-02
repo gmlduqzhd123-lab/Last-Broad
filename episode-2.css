@@ -79,6 +79,8 @@
 .field-action-heading h2 { font-size: 1.12rem; }
 #field-phase { color: var(--mint); font-size: .84rem; margin-top: 2px; }
 .field-action-list { display: grid; gap: 6px; margin-top: 8px; }
+.field-action-dock .room-state-strip { flex-basis: 100%; }
+#field-result-status:empty { display: none; }
 .field-action {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -250,7 +252,10 @@
   .field-action-dock .field-action small { display: none; }
   .field-action-dock .decision-card small { display: block; }
   .field-day:has(#field-quick-actions .decision-card) {
-    padding-block-end: calc(162px + env(safe-area-inset-bottom));
+    padding-block-end: calc(192px + env(safe-area-inset-bottom));
+  }
+  .field-day:has(#field-live-actions .room-state-strip:not([hidden])) {
+    padding-block-end: calc(150px + env(safe-area-inset-bottom));
   }
   .field-result-actions > * { flex: 1 1 auto; text-align: center; }
   .field-day[data-field-predict="true"] :is(.field-title-row, .field-rooms) { display: none; }
