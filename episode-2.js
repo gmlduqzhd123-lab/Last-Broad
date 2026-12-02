@@ -37,7 +37,7 @@ const FIELD_REPLIES = {
   tentativeCall: { story: 'replyTentativeCall', prompt: 'checkTentativeCall', clip: 'field-tentative-call',
     speaker: 'yellow', risk: 'lastUnconfirmedRisk' },
 };
-const FIELD_TIPS = ['tryBoard', 'tryNotice', 'tryMatch', 'tryHold', 'tryExplore', 'tryVenue'];
+const FIELD_TIPS = ['tryBoard', 'tryNotice', 'tryMatch', 'tryHold', 'tryExplore', 'tryVenue', 'tryIncludeProof'];
 const FIELD_LAST_CLUES = { blue: 'lastReadBlue', yellow: 'lastReadYellow', board: 'lastReadBoard', notice: 'lastReadNotice' };
 const FIELD_GOALS = {
   unified: { label: 'rewindTogether', question: 'goalTogether', first: 'goalBoardFirst' },
@@ -89,10 +89,10 @@ function loadFieldDay() {
       ? run.holdMinute : hold && run.elapsed > 0 && run.last === 'hold' ? run.elapsed - 1 : null;
     const kind = run.briefing?.kind;
     const beat = run.briefing?.beat;
-    const canRestoreBriefing = (kind === 'hold' && hold && run.last === 'hold')
-      || (kind === 'proof' && run.last === 'send' && transmission?.source === 'official'
-        && transmission.venue === 'gym' && read.includes('board') && read.includes('notice'));
     const readyToLeave = kind === 'proof' && run.elapsed === FIELD_LIMIT && beat === 'ready';
+    const canRestoreBriefing = (kind === 'hold' && hold && run.last === 'hold')
+      || (kind === 'proof' && (run.last === 'send' || (run.last === 'finish' && readyToLeave)) && transmission?.source === 'official'
+        && transmission.venue === 'gym' && read.includes('board') && read.includes('notice'));
     const briefing = canRestoreBriefing && (beat === 'call' || beat === 'reply' || readyToLeave) ? { kind, beat } : null;
     const earlierBroadcasts = Array.isArray(run.earlierBroadcasts) && transmission
       ? run.earlierBroadcasts.slice(-LAST_TURN).map((call) => normalizeTransmission(call, transmission.minute)).filter(Boolean) : [];
@@ -353,6 +353,7 @@ function renderFieldRooms() {
 function fieldExperiment() {
   const call = fieldGame.run.transmission;
   if (call?.venue === 'yard' && call.source === 'official' && hasFieldProof()) return 'tryVenue';
+  if (call?.venue === 'gym' && call.source !== 'official' && hasFieldProof()) return 'tryIncludeProof';
   if (fieldGame.endings.length === Object.keys(FIELD_RESULTS).length) return '';
   const outcome = fieldOutcome();
   if (outcome === 'unified') return fieldGame.endings.includes('held') ? 'tryExplore' : 'tryHold';
@@ -382,6 +383,24 @@ function fieldEndingStory(outcome) {
   return run.transmission.venue === 'gym' ? 'resultSplitGym' : 'resultSplitYard';
 }
 
+function fieldSentEvidence(source) {
+  if (source === 'official') return ['board', 'notice'];
+  return Object.hasOwn(FIELD_NOTES, source) ? [source] : [];
+}
+
+function renderFieldBroadcastReview(call) {
+  fieldElement('field-broadcast-review').hidden = !call;
+  if (!call) return;
+  setFieldText('field-result-venue-check', call.venue === 'gym' ? 'resultVenueRight' : 'resultVenueWrong',
+    fieldCopy(FIELD_VENUES[call.venue]));
+  const evidence = fieldSentEvidence(call.source);
+  const board = evidence.includes('board');
+  const notice = evidence.includes('notice');
+  const review = board && notice ? 'resultProofComplete' : board ? 'resultProofMissingNotice'
+    : notice ? 'resultProofMissingBoard' : 'resultProofMissingBoth';
+  setFieldText('field-result-proof-check', review);
+}
+
 function renderFieldResult() {
   const outcome = fieldOutcome();
   fieldElement('field-result').hidden = !outcome;
@@ -391,6 +410,7 @@ function renderFieldResult() {
   setFieldText('field-result-title', FIELD_RESULTS[outcome].title);
   setFieldText('field-result-story', fieldEndingStory(outcome));
   setFieldText('field-cleared', 'cleared', fieldGame.endings.length);
+  renderFieldBroadcastReview(transmission);
   const choice = run.hold && outcome !== 'unified' ? transmission ? 'resultSentHeld' : 'resultWaited'
     : transmission ? 'resultSent' : 'resultNoCall';
   const previous = run.earlierBroadcasts.at(-1);
@@ -525,7 +545,6 @@ function fieldDecision(id) {
 
 function fieldLastGuidance() {
   const run = fieldGame.run;
-  if (confirmedBroadcast()) return { step: 'stepLiveReady', phase: 'phaseSent' };
   if (hasFieldProof() && run.goal !== 'held') return { step: 'stepLastSend', phase: 'phaseLastSend' };
   if (run.hold) return { step: 'stepLastKeep', phase: 'phaseLastKeep' };
   return { step: 'stepLastHold', phase: 'phaseLastHold' };
@@ -534,10 +553,14 @@ function fieldLastGuidance() {
 function fieldActions() {
   const run = fieldGame.run;
   const remaining = FIELD_LIMIT - run.elapsed;
+  if (confirmedBroadcast()) {
+    const prepare = { id: 'finish', cost: remaining, title: 'showDeparturePrep', detail: 'showDeparturePrepDetail',
+      perform: () => advanceFieldDay('finish', () => { run.briefing = { kind: 'proof', beat: 'ready' }; }, remaining) };
+    return { primary: prepare.id, choices: [prepare] };
+  }
   const finish = { id: 'finish', cost: remaining, perform: () => advanceFieldDay('finish', null, remaining),
-    title: run.hold && !confirmedBroadcast() ? 'finishWaitAction' : 'finishAction',
-    detail: run.hold && !confirmedBroadcast() ? 'finishWaitDetail' : 'finishDetail' };
-  if (confirmedBroadcast()) return { primary: 'finish', choices: [finish] };
+    title: run.hold ? 'finishWaitAction' : 'finishAction',
+    detail: run.hold ? 'finishWaitDetail' : 'finishDetail' };
   const choices = Object.keys(FIELD_NOTES).filter((key) => !readThisRound(key) && (key !== 'notice' || run.elapsed >= NOTICE_TURN))
     .map((key) => ({ id: key, ...FIELD_NOTES[key], cost: 1, perform: () => readFieldClues(key, [key]) }));
   if (isFieldReconstruction()) {
@@ -584,11 +607,10 @@ function fieldRewindAction(choices) {
   if (first && previous === 'tryHold') return 'hold';
   if (previous === 'tryHold' && run.last === 'hold') return 'finish';
   if (first && previous === 'tryExplore') return 'blue';
-  const matching = previous === 'tryMatch' || previous === 'tryVenue';
+  const matching = previous === 'tryMatch' || previous === 'tryVenue' || previous === 'tryIncludeProof';
   if (first && (matching || previous === 'tryBoard')) return 'board';
-  const waitingForNotice = (readThisRound('board') && (run.goal === 'unified' || (fieldGame.loop === 1 && confirmedOriginalDirections() === 2)))
-    || (first && previous === 'tryNotice')
-    || (matching && run.last === 'board');
+  const waitingForNotice = (readThisRound('board') && (fieldGame.loop > 1 || confirmedOriginalDirections() === 2))
+    || (first && previous === 'tryNotice');
   if (waitingForNotice && run.elapsed < NOTICE_TURN) {
     const cost = NOTICE_TURN - run.elapsed;
     choices.push({ id: 'waitForNotice', title: 'untilNoticeAction', detail: 'untilNoticeDetail', cost,
@@ -639,7 +661,11 @@ function renderFieldActions() {
   setFieldText('field-phase', phase);
   const { primary, choices } = fieldActions();
   if (firstFieldChoice()) setFieldText('field-phase', 'fieldOpeningChoice');
-  else if (primary === 'waitForNotice') setFieldText('field-phase', 'fieldWaitNoticeCue');
+  else if (primary === 'waitForNotice') {
+    const reminder = fieldGame.notes.includes('notice') ? 'fieldWaitFreshNotice'
+      : readThisRound('board') ? 'fieldWaitNoticeCue' : 'fieldWaitNoticeAtOpening';
+    setFieldText('field-phase', reminder);
+  }
   if (isFieldReconstruction()) setFieldText('field-phase', primary === 'blue' ? 'goalBlueFirst'
     : primary === 'yellow' ? 'goalYellowNext' : 'goalViewOriginal');
   const order = primary ? [choices.find((choice) => choice.id === primary), ...choices.filter((choice) => choice.id !== primary)] : [];
@@ -694,10 +720,10 @@ function renderFieldActions() {
     fieldElement('field-predict-go').disabled = !hasPredictedBoth();
   }
   renderFieldDecisionRooms();
-  return buttons[0]?.querySelector('strong').textContent;
+  if (buttons.length) return { id: primary, title: buttons[0].querySelector('strong').textContent };
 }
 
-function renderFieldGuide(early, reconstruction, actionTitle) {
+function renderFieldGuide(early, reconstruction, action) {
   const run = fieldGame.run;
   const timeline = fieldElement('field-rewind-timeline');
   timeline.hidden = fieldGame.loop < 2 || run.elapsed !== 0;
@@ -716,6 +742,9 @@ function renderFieldGuide(early, reconstruction, actionTitle) {
     labels = ['stepLiveCall', 'stepReply'];
     if (briefing.kind === 'proof') labels.push('stepLiveReady');
     current = briefing.beat === 'ready' ? 2 : briefing.beat === 'reply' ? 1 : 0;
+  } else if (confirmedBroadcast()) {
+    labels = ['showDeparturePrep'];
+    current = 0;
   } else if (run.elapsed === LAST_TURN) {
     labels = [fieldLastGuidance().step];
     current = 0;
@@ -723,13 +752,14 @@ function renderFieldGuide(early, reconstruction, actionTitle) {
     labels = ['stepHold', 'stepReply', 'stepWait'];
     current = !run.hold ? 0 : currentFieldBriefing() ? 1 : 2;
   }
+  if (action?.id === 'waitForNotice') labels[current + 1] = 'noticeAction';
   steps.replaceChildren(...(!steps.hidden ? labels.map((label, index) => {
     const item = fieldNode('li');
     const state = index === current ? 'current' : index < current ? 'done' : index === current + 1 ? 'next' : 'later';
     item.dataset.state = state;
     if (state === 'current') item.setAttribute('aria-current', 'step');
     if (state === 'current' || state === 'next') item.append(fieldNode('span', fieldCopy(state === 'current' ? 'stepNow' : 'stepNext') + ' '));
-    const currentAction = fieldGame.loop > 1 && state === 'current' ? actionTitle : '';
+    const currentAction = fieldGame.loop > 1 && state === 'current' ? action?.title : '';
     item.append(document.createTextNode(currentAction || fieldCopy(label)));
     return item;
   }) : []));
@@ -773,8 +803,8 @@ function renderFieldDay() {
   renderFieldRooms();
   renderFieldAudio();
   renderFieldResult();
-  const actionTitle = renderFieldActions();
-  renderFieldGuide(early, reconstruction, actionTitle);
+  const action = renderFieldActions();
+  renderFieldGuide(early, reconstruction, action);
 }
 
 let fieldNotebookOpener;
@@ -942,7 +972,7 @@ function updateFieldSend() {
   const prompt = reply?.prompt || (source === 'official' ? (venue === 'gym' ? 'checkConfirmed' : '')
     : hasFieldProof() ? 'sendVerify' : fieldGame.run.elapsed < NOTICE_TURN ? 'noProofYet' : '');
   setFieldText('field-send-message', lastTurn && reply ? '' : prompt);
-  const evidence = source === 'official' ? ['board', 'notice'] : Object.hasOwn(FIELD_NOTES, source) ? [source] : [];
+  const evidence = fieldSentEvidence(source);
   const list = fieldElement('field-send-evidence');
   list.hidden = !evidence.length;
   list.replaceChildren(...evidence.flatMap((key) => {
@@ -1131,5 +1161,5 @@ renderFieldLanguage();
 renderFieldDay();
 saveFieldDay();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
-  navigator.serviceWorker.register('./school-sw-v43.js', { updateViaCache: 'none' });
+  navigator.serviceWorker.register('./school-sw-v44.js', { updateViaCache: 'none' });
 });

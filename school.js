@@ -2857,6 +2857,17 @@ const matchingSelection = () => selected.size === MATCHING_RECORDINGS.length && 
 const canConnectComparison = () => !replacementRecording && game.compared && matchingSelection()
   && !known('proof') && known('mic') && known('schedule');
 
+function setReplacementRecording(next) {
+  if (replacementRecording === next) return;
+  if (replacementRecording) {
+    clearJournalPlayback();
+    text('journal-caption-source', 'journalCaptionTitle');
+    text('journal-caption-text', next ? 'recordingCandidatePrompt' : 'journalCaptionPrompt');
+    if (next) renderRecordingTransport(next);
+  }
+  replacementRecording = next;
+}
+
 function toggleComparisonRecording(id) {
   if (replacementRecording && selected.has(id)) {
     replaceComparisonRecording(id, replacementRecording);
@@ -2864,7 +2875,7 @@ function toggleComparisonRecording(id) {
   }
   if (selected.has(id)) selected.delete(id);
   else if (selected.size === 2) {
-    replacementRecording = id;
+    setReplacementRecording(id);
     renderComparison();
     $('compare-replace-options').querySelector('button')?.focus({ preventScroll: true });
     return;
@@ -2882,7 +2893,7 @@ function replaceComparisonRecording(target, replacement) {
 }
 
 function refreshComparisonSelection() {
-  replacementRecording = null;
+  setReplacementRecording(null);
   if (game.compared || comparisonFeedback) comparisonFeedback = 'pairChanged';
   if (game.compared) {
     game.compared = false;
@@ -3021,7 +3032,7 @@ function openJournal() {
   $('journal').querySelector('.dialog-body').scrollTop = 0;
 }
 $('compare-replace-cancel').addEventListener('click', () => {
-  replacementRecording = null;
+  setReplacementRecording(null);
   renderComparison();
   $('compare').focus({ preventScroll: true });
 });

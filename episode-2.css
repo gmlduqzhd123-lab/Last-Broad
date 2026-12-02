@@ -110,6 +110,13 @@
 #field-cleared, .field-recap strong { color: var(--mint); }
 #field-cleared { font-size: .84rem; }
 #field-result-story { margin-block: 7px; }
+.field-broadcast-review {
+  display: grid; gap: 4px; margin: 7px 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--deep); font-size: .84rem; line-height: 1.35;
+}
+.field-broadcast-review div { display: grid; grid-template-columns: minmax(5em, auto) minmax(0, 1fr); gap: 6px; }
+.field-broadcast-review dt { color: var(--mint); font-weight: 700; }
+.field-broadcast-review dd { margin: 0; }
 .field-result-clue {
   display: grid; gap: 2px; margin-block: 7px; padding: 6px 8px; border-inline-start: 2px solid var(--gold);
   background: var(--deep); font-size: .86rem; line-height: 1.35;
