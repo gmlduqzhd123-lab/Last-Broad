@@ -251,6 +251,7 @@ body[data-relay="true"] #scene-line { max-width: none; color: var(--paper); }
 .relay-score[data-published="true"] strong { color: var(--mint); }
 #ending:has(#relay-ending-rooms:not([hidden])) #winner-reactions li[data-team="blue"] { order: -1; }
 @media (min-width: 701px) {
+  body:has(#rewind-timeline:not([hidden]) #rewind-backup-cutoff:not([hidden])) #scene { min-height: 240px; }
   body[data-relay="true"] #actions { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
   body[data-relay="true"] #actions > .action[data-primary="true"] { grid-column: auto; }
   body[data-announcement="true"] .play-grid,
@@ -493,9 +494,10 @@ dialog::backdrop { background: #080e17bb; }
 #compare-selected-pair { margin: 0; padding: 0; list-style: none; color: var(--paper); line-height: 1.2; }
 #compare-selected-pair li { overflow-wrap: anywhere; }
 .compare-replacement {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; width: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) 5.25rem auto; align-items: center; gap: 5px 6px; width: 100%;
 }
 #compare-replace-target { color: var(--mint); font-size: .83rem; line-height: 1.3; }
+#compare-replace-audio button { width: 100%; min-height: 44px; padding: 4px 5px; font-size: .8rem; line-height: 1.2; }
 #compare-replace-options { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 #compare-replace-options button { min-height: 44px; padding: 5px; line-height: 1.22; }
 #compare-replace-cancel { padding-inline: 9px; }

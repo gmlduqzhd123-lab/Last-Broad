@@ -110,6 +110,11 @@
 #field-cleared, .field-recap strong { color: var(--mint); }
 #field-cleared { font-size: .84rem; }
 #field-result-story { margin-block: 7px; }
+.field-result-clue {
+  display: grid; gap: 2px; margin-block: 7px; padding: 6px 8px; border-inline-start: 2px solid var(--gold);
+  background: var(--deep); font-size: .86rem; line-height: 1.35;
+}
+.field-result-clue strong { color: var(--gold); }
 .field-recap { margin-top: 4px; font-size: .88rem; }
 .field-outcomes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 9px 0; padding: 0; list-style: none; }
 .field-outcomes li { color: var(--muted); background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font-size: .77rem; }
@@ -172,10 +177,11 @@
 #field-send .dialog-actions { flex-shrink: 0; flex-wrap: wrap; border-top: 1px solid var(--line); }
 #field-send-deadline, #field-send-risk { color: var(--gold); font-weight: 700; }
 #field-send .dialog-heading #field-send-deadline { color: var(--gold); }
-#field-send-risk { flex: 1 0 100%; font-size: .84rem; line-height: 1.32; text-align: start; }
+#field-send-risk { flex: 1 0 100%; font-size: .84rem; line-height: 1.32; text-align: start; overflow-wrap: anywhere; }
+#field-send-risk:lang(ko) { word-break: keep-all; }
 @media (max-width: 420px) {
   #field-send .dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #field-send .dialog-actions button { padding-inline: 5px; font-size: .88rem; }
+  #field-send .dialog-actions button { padding-inline: 5px; font-size: .88rem; word-break: keep-all; }
   #field-send-risk { grid-column: 1 / -1; }
 }
 .field-send-body { display: grid; align-content: start; gap: 10px; }

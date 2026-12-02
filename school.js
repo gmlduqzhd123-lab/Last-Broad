@@ -2318,12 +2318,10 @@ function renderBackupRoute() {
   const route = $('backup-route');
   const home = $(mobileClock.matches ? 'mobile-status' : 'desktop-clock-slot');
   if (route.parentElement !== home) home.append(route);
-  route.hidden = Boolean(r.outcome || r.queued || (!r.assigned && activeGoal() !== 'backup'));
+  route.hidden = Boolean(!r.elapsed || r.outcome || r.queued || (!r.assigned && activeGoal() !== 'backup'));
   if (route.hidden) return;
   if (r.elapsed < CUE_TIME) {
-    const now = actionTitle(primaryAction());
-    if (!now) { route.hidden = true; return; }
-    const line = t('backupRouteBefore', now);
+    const line = t('backupRouteBefore');
     if (route.textContent !== line) route.textContent = line;
     return;
   }
@@ -2345,7 +2343,8 @@ function renderQuizGuide() {
   timeline.hidden = r.elapsed !== 0 || Boolean(r.outcome);
   if (!timeline.hidden) {
     const goal = activeGoal();
-    text('rewind-cue-label', goal === 'backup' || goal === 'held' ? 'rewindLeak' : 'rewindDeadline');
+    $('rewind-backup-cutoff').hidden = goal !== 'backup';
+    text('rewind-cue-label', goal === 'backup' ? 'rewindHandoff' : goal === 'held' ? 'rewindLeak' : 'rewindDeadline');
   }
   $('track').hidden = !timeline.hidden;
   const backupAvailable = r.assigned ? (r.handoffPending || r.backup || r.elapsed <= CUE_TIME + 1) : !missedBackup(r);
@@ -2585,7 +2584,8 @@ function renderJournalClipButton(button) {
   const state = journalTrack?.clip === journalClip ? journalTrack.state
     : game.journalPositions[journalClip] ? 'paused' : 'ready';
   const full = journalLabel === 'recordingFullListen';
-  const resume = journalLabel === 'recordingTailListen' ? 'journalResumeTail' : full ? 'journalResumeFull' : 'journalAudioResume';
+  const resume = journalLabel === 'recordingCandidateTail' ? 'recordingCandidateResume'
+    : journalLabel === 'recordingTailListen' ? 'journalResumeTail' : full ? 'journalResumeFull' : 'journalAudioResume';
   const label = t(state === 'paused' ? resume : journalAudioLabels[state] ?? journalLabel);
   button.textContent = label;
   button.setAttribute('aria-label', label + ' · ' + t(journalTitle));
@@ -2858,6 +2858,10 @@ const canConnectComparison = () => !replacementRecording && game.compared && mat
   && !known('proof') && known('mic') && known('schedule');
 
 function toggleComparisonRecording(id) {
+  if (replacementRecording && selected.has(id)) {
+    replaceComparisonRecording(id, replacementRecording);
+    return;
+  }
   if (selected.has(id)) selected.delete(id);
   else if (selected.size === 2) {
     replacementRecording = id;
@@ -2888,7 +2892,7 @@ function refreshComparisonSelection() {
   renderComparison();
 }
 
-function renderComparisonSelection(canSelect, shortTitle) {
+function renderComparisonSelection(canSelect, shortTitle, recordingTitle) {
   const replacing = canSelect && Boolean(replacementRecording);
   $('journal-compare-actions').hidden = !canSelect;
   $('compare-selection-summary').hidden = replacing;
@@ -2900,6 +2904,8 @@ function renderComparisonSelection(canSelect, shortTitle) {
   if (!replacing) return;
   const replacement = replacementRecording;
   text('compare-replace-target', 'recordingReplaceTarget', shortTitle(replacement));
+  $('compare-replace-audio').replaceChildren(
+    cluePlayback(RECORDING_TAILS[replacement], recordingTitle(replacement), 'recordingCandidateTail'));
   $('compare-replace-options').replaceChildren(...[...selected].map((id) => {
     const button = node('button', shortTitle(id), 'utility');
     button.type = 'button';
@@ -2922,8 +2928,11 @@ function renderComparison() {
     const id = button.dataset.recording;
     const included = selected.has(id);
     button.setAttribute('aria-pressed', String(included));
-    button.setAttribute('aria-label', t(included ? 'recordingSelected' : 'recordingSelect') + ' · ' + t(RECORDING_LABELS[id]));
-    button.textContent = t(included ? 'recordingAddedShort' : 'recordingAddShort');
+    const title = t(RECORDING_LABELS[id]);
+    const swapSlot = included && replacementRecording;
+    button.setAttribute('aria-label', swapSlot ? t('recordingReplaceSlot', title)
+      : t(included ? 'recordingSelected' : 'recordingSelect') + ' · ' + title);
+    button.textContent = t(swapSlot ? 'recordingReplaceRow' : included ? 'recordingAddedShort' : 'recordingAddShort');
     button.hidden = !canSelect;
   }
   $('compare-prompt')?.toggleAttribute('hidden', !canSelect);
@@ -2939,7 +2948,7 @@ function renderComparison() {
     $('compare-pair').hidden = !showPair;
     if (showPair) text('compare-pair', 'comparedPair', ...[...selected].map(shortTitle));
   }
-  renderComparisonSelection(canSelect, shortTitle);
+  renderComparisonSelection(canSelect, shortTitle, recordingTitle);
   const readyToConnect = canConnectComparison();
   $('source-choice').hidden = !readyToConnect;
   $('compare-evidence').hidden = !readyToConnect && !proven;
@@ -3045,7 +3054,8 @@ for (const button of $('source-choice').querySelectorAll('[data-source]')) {
 $('connect').addEventListener('click', () => {
   if (!canConnectComparison() || !selectedSource) return;
   if (selectedSource !== 'file') {
-    comparisonFeedback = 'sourceWrong';
+    const r = game.run;
+    comparisonFeedback = (r.leaked ? r.leakMicOff : !r.mic) ? 'sourceWrongMicOff' : 'sourceWrong';
     renderComparison();
     return;
   }

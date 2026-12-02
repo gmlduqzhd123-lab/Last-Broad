@@ -7,10 +7,14 @@ const NOTICE_TURN = 3;
 const LAST_TURN = FIELD_LIMIT - 1;
 const HOLD_CAPTION_MS = 4200;
 const FIELD_NOTES = {
-  blue: { title: 'blueAction', detail: 'blueDetail', story: 'blueStory', note: 'blueNote', clip: 'field-blue', speaker: 'blue' },
-  yellow: { title: 'yellowAction', detail: 'yellowDetail', story: 'yellowStory', note: 'yellowNote', clip: 'field-yellow', speaker: 'yellow' },
-  board: { title: 'boardAction', detail: 'boardDetail', story: 'boardStory', note: 'boardNote', evidence: 'boardEvidence' },
-  notice: { title: 'noticeAction', detail: 'noticeDetail', story: 'noticeStory', note: 'noticeNote', evidence: 'noticeEvidence' },
+  blue: { title: 'blueAction', detail: 'blueDetail', story: 'blueStory', note: 'blueNote',
+    clip: 'field-blue', speaker: 'blue', result: 'resultLastBlue' },
+  yellow: { title: 'yellowAction', detail: 'yellowDetail', story: 'yellowStory', note: 'yellowNote',
+    clip: 'field-yellow', speaker: 'yellow', result: 'resultLastYellow' },
+  board: { title: 'boardAction', detail: 'boardDetail', story: 'boardStory', note: 'boardNote',
+    evidence: 'boardEvidence', result: 'resultLastBoard' },
+  notice: { title: 'noticeAction', detail: 'noticeDetail', story: 'noticeStory', note: 'noticeNote',
+    evidence: 'noticeEvidence', result: 'resultLastNotice' },
 };
 const FIELD_RESULTS = {
   unified: { title: 'resultUnified', clip: 'field-confirmed-proof' },
@@ -22,11 +26,16 @@ const FIELD_PREDICTED_PLACES = { ...FIELD_VENUES, wait: 'predictWait' };
 const FIELD_ORIGINAL_PLACES = { blue: 'yard', yellow: 'gym' };
 const FIELD_SOURCES = ['guess', ...Object.keys(FIELD_NOTES), 'official'];
 const FIELD_REPLIES = {
-  wrongPlace: { story: 'replyWrongPlace', prompt: 'checkWrongPlace', clip: 'field-wrong-place', speaker: 'blue' },
-  missingBoard: { story: 'replyMissingBoard', prompt: 'checkMissingBoard', clip: 'field-missing-board', speaker: 'yellow' },
-  missingNotice: { story: 'replyMissingNotice', prompt: 'checkMissingNotice', clip: 'field-missing-notice', speaker: 'blue' },
-  oldCall: { story: 'replyOldCall', prompt: 'checkOldCall', clip: 'field-old-call', speaker: 'blue' },
-  tentativeCall: { story: 'replyTentativeCall', prompt: 'checkTentativeCall', clip: 'field-tentative-call', speaker: 'yellow' },
+  wrongPlace: { story: 'replyWrongPlace', prompt: 'checkWrongPlace', clip: 'field-wrong-place',
+    speaker: 'blue', risk: 'lastWrongPlaceRisk' },
+  missingBoard: { story: 'replyMissingBoard', prompt: 'checkMissingBoard', clip: 'field-missing-board',
+    speaker: 'yellow', risk: 'lastMissingBoardRisk' },
+  missingNotice: { story: 'replyMissingNotice', prompt: 'checkMissingNotice', clip: 'field-missing-notice',
+    speaker: 'blue', risk: 'lastMissingNoticeRisk' },
+  oldCall: { story: 'replyOldCall', prompt: 'checkOldCall', clip: 'field-old-call',
+    speaker: 'blue', risk: 'lastUnconfirmedRisk' },
+  tentativeCall: { story: 'replyTentativeCall', prompt: 'checkTentativeCall', clip: 'field-tentative-call',
+    speaker: 'yellow', risk: 'lastUnconfirmedRisk' },
 };
 const FIELD_TIPS = ['tryBoard', 'tryNotice', 'tryMatch', 'tryHold', 'tryExplore', 'tryVenue'];
 const FIELD_LAST_CLUES = { blue: 'lastReadBlue', yellow: 'lastReadYellow', board: 'lastReadBoard', notice: 'lastReadNotice' };
@@ -198,9 +207,11 @@ function fieldStory() {
   if (briefing?.kind === 'hold') return briefing.beat === 'call'
     ? { story: 'holdStory', clip: FIELD_RESULTS.held.clip }
     : { story: 'replyOnHold', clip: 'field-hold-reply', speaker: 'yellow' };
-  if (briefing?.kind === 'proof') return briefing.beat === 'call'
-    ? { story: 'sentConfirmed', clip: FIELD_RESULTS.unified.clip }
-    : { story: 'confirmedReply', clip: briefing.beat === 'reply' ? 'field-confirmed-reply' : undefined, speaker: 'both' };
+  if (briefing?.kind === 'proof') {
+    if (briefing.beat === 'call') return { story: 'sentConfirmed', clip: FIELD_RESULTS.unified.clip };
+    if (briefing.beat === 'ready') return { story: 'confirmedReadyScene', speaker: 'both' };
+    return { story: 'confirmedReply', clip: 'field-confirmed-reply', speaker: 'both' };
+  }
   if (run.last === 'reconstruct') return { story: 'originalScene', clip: 'field-original-yellow', speaker: 'yellow' };
   if (run.goal === 'split' && !run.last) return { story: 'originalOpening' };
   if (run.goal && !run.last) return { story: FIELD_GOALS[run.goal].first };
@@ -292,6 +303,7 @@ function renderFieldRooms() {
   const outcome = fieldOutcome();
   const briefing = currentFieldBriefing();
   const call = briefing?.beat === 'call';
+  const ready = briefing?.beat === 'ready';
   const shared = outcome === 'unified' ? 'bothDeparted' : outcome === 'held' ? 'bothDebrief'
     : call ? briefing.kind === 'hold' ? 'liveWaitReply' : 'liveAwaiting' : confirmedBroadcast() ? 'bothConfirmed' : '';
   let blue = shared || (outcome === 'split' ? 'blueSplit' : run.hold ? 'blueWaiting' : 'blueBefore');
@@ -302,6 +314,7 @@ function renderFieldRooms() {
   else if (outcome === 'held') states = ['fieldStateWaiting', 'fieldStateWaiting'];
   else if (outcome === 'split') states = ['fieldStateYardLine', 'fieldStateGymLine'];
   else if (call) states = ['fieldStateListening', 'fieldStateListening'];
+  else if (ready) states = ['fieldStateGymLined', 'fieldStateGymLined'];
   else if (confirmedBroadcast()) states = ['fieldStateGymReady', 'fieldStateGymReady'];
   else if (run.hold) states = ['fieldStateStopped', 'fieldStateWaiting'];
   else if (run.transmission) states = ['fieldStateChecking', 'fieldStateChecking'];
@@ -316,6 +329,9 @@ function renderFieldRooms() {
   } else if (briefing?.beat === 'reply') {
     blue = briefing.kind === 'hold' ? 'blueHoldReply' : 'blueProofReply';
     yellow = briefing.kind === 'hold' ? 'yellowHoldReply' : 'yellowProofReply';
+  } else if (ready) {
+    blue = 'blueDepartureReady';
+    yellow = 'yellowDepartureReady';
   }
   setFieldText('field-blue-status', blue);
   setFieldText('field-yellow-status', yellow);
@@ -328,7 +344,8 @@ function renderFieldRooms() {
       : run.earlierBroadcasts.length ? 'liveCorrection' : 'liveProof';
     const minute = !call ? run.elapsed
       : briefing.kind === 'hold' ? run.holdMinute ?? run.elapsed - 1 : run.transmission.minute;
-    status.textContent = fieldTime(minute) + ' · ' + fieldCopy(label);
+    status.textContent = call ? fieldCopy('liveSentAt', fieldTime(minute), fieldCopy(label))
+      : fieldTime(minute) + ' · ' + fieldCopy(label);
   }
   setFieldText('field-story', scene.story, ...(scene.values ?? []));
 }
@@ -353,10 +370,14 @@ function fieldEndingStory(outcome) {
     if (run.hold) return 'resultReleasedTogether';
     return 'resultUnifiedStory';
   }
+  const wrongPlace = run.transmission?.source === 'official' && run.transmission.venue === 'yard';
   if (outcome === 'held') {
+    if (wrongPlace) return 'resultHeldWrongPlace';
+    if (run.transmission) return 'resultHeldUnconfirmed';
     if (hasFieldProof()) return 'resultHeldKnown';
     return readThisRound('notice') ? 'resultHeldPlan' : 'resultHeldUnchecked';
   }
+  if (wrongPlace) return 'resultSplitWrongPlace';
   if (!run.transmission) return 'resultSplitSilent';
   return run.transmission.venue === 'gym' ? 'resultSplitGym' : 'resultSplitYard';
 }
@@ -393,9 +414,9 @@ function renderFieldResult() {
         : fieldCopy('resultHoldBeforeSent', holdAt, sendAt, venue);
     }
   }
-  if (run.last === 'board' || run.last === 'notice') {
-    choiceText += ' ' + fieldCopy(run.last === 'board' ? 'resultLastBoard' : 'resultLastNotice');
-  }
+  const lastClue = FIELD_NOTES[run.last]?.result;
+  fieldElement('field-result-clue').hidden = !lastClue;
+  if (lastClue) setFieldText('field-result-clue-text', lastClue);
   fieldElement('field-result-choice').textContent = choiceText;
   const next = fieldExperiment();
   setFieldText('field-result-next-label', next ? 'tryNext' : 'fieldWrapLabel');
@@ -658,8 +679,9 @@ function renderFieldActions() {
       quick.append(more);
     }
     quick.hidden = false;
-  } else if (primary && fieldMobile.matches && earlyFieldScene()) {
-    const alternative = buttons.find((button) => button.dataset.fieldAction === (firstFieldChoice() ? 'rooms' : 'hold'));
+  } else if (primary && fieldMobile.matches && (earlyFieldScene() || (fieldGame.loop > 1 && run.elapsed === 0))) {
+    const alternative = earlyFieldScene()
+      ? buttons.find((button) => button.dataset.fieldAction === (firstFieldChoice() ? 'rooms' : 'hold')) : null;
     quick.replaceChildren(...[alternative, buttons[0]].filter(Boolean));
     quick.hidden = false;
   }
@@ -672,9 +694,10 @@ function renderFieldActions() {
     fieldElement('field-predict-go').disabled = !hasPredictedBoth();
   }
   renderFieldDecisionRooms();
+  return buttons[0]?.querySelector('strong').textContent;
 }
 
-function renderFieldGuide(early, reconstruction) {
+function renderFieldGuide(early, reconstruction, actionTitle) {
   const run = fieldGame.run;
   const timeline = fieldElement('field-rewind-timeline');
   timeline.hidden = fieldGame.loop < 2 || run.elapsed !== 0;
@@ -706,7 +729,8 @@ function renderFieldGuide(early, reconstruction) {
     item.dataset.state = state;
     if (state === 'current') item.setAttribute('aria-current', 'step');
     if (state === 'current' || state === 'next') item.append(fieldNode('span', fieldCopy(state === 'current' ? 'stepNow' : 'stepNext') + ' '));
-    item.append(document.createTextNode(fieldCopy(label)));
+    const currentAction = fieldGame.loop > 1 && state === 'current' ? actionTitle : '';
+    item.append(document.createTextNode(currentAction || fieldCopy(label)));
     return item;
   }) : []));
 }
@@ -717,6 +741,7 @@ function fieldClockLabel(reconstruction) {
   if (reconstruction) return 'originalClock';
   const briefing = currentFieldBriefing();
   if (briefing?.kind === 'hold') return briefing.beat === 'call' ? 'clockHearingHold' : 'clockHoldReply';
+  if (briefing?.beat === 'ready') return 'liveDepartureReady';
   if (briefing?.kind === 'proof') return briefing.beat === 'call' ? 'clockHearingProof' : 'clockPlaceReply';
   if (confirmedBroadcast()) return 'clockPlaceReply';
   return fieldGame.run.hold ? 'clockWaiting' : 'departure';
@@ -743,13 +768,13 @@ function renderFieldDay() {
   setFieldText('field-clock-label', fieldClockLabel(reconstruction));
   fieldElement('field-goal-open').hidden = fieldFinished() || Boolean(currentFieldBriefing()) || Boolean(fieldGame.run.goal) || !missingFieldGoal();
   fieldElement('field-count').textContent = fieldGame.notes.length;
-  renderFieldGuide(early, reconstruction);
   fieldElement('field-track').replaceChildren(...Array.from({ length: FIELD_LIMIT }, (_, index) =>
     fieldNode('i', '', index < minute ? '' : index === LAST_TURN ? 'remaining deadline' : 'remaining')));
   renderFieldRooms();
   renderFieldAudio();
   renderFieldResult();
-  renderFieldActions();
+  const actionTitle = renderFieldActions();
+  renderFieldGuide(early, reconstruction, actionTitle);
 }
 
 let fieldNotebookOpener;
@@ -908,12 +933,15 @@ function fieldSendSources() {
 function updateFieldSend() {
   const source = fieldElement('field-reference').value;
   const venue = fieldSend.querySelector('[name="field-venue"]:checked')?.value;
+  setFieldText('field-send-go', venue ? 'sendVenueGo' : 'sendGo', fieldCopy(FIELD_VENUES[venue]));
   fieldElement('field-send-go').disabled = !source || !venue;
   const reply = fieldReply(venue, source);
-  fieldElement('field-send-risk').hidden = fieldGame.run.elapsed !== LAST_TURN;
-  setFieldText('field-send-risk', reply ? 'sendLastRisk' : 'sendLastAction');
-  setFieldText('field-send-message', reply?.prompt || (source === 'official' ? (venue === 'gym' ? 'checkConfirmed' : '')
-    : hasFieldProof() ? 'sendVerify' : fieldGame.run.elapsed < NOTICE_TURN ? 'noProofYet' : ''));
+  const lastTurn = fieldGame.run.elapsed === LAST_TURN;
+  fieldElement('field-send-risk').hidden = !lastTurn;
+  setFieldText('field-send-risk', reply ? 'sendLastRisk' : 'sendLastAction', fieldCopy(reply?.risk));
+  const prompt = reply?.prompt || (source === 'official' ? (venue === 'gym' ? 'checkConfirmed' : '')
+    : hasFieldProof() ? 'sendVerify' : fieldGame.run.elapsed < NOTICE_TURN ? 'noProofYet' : '');
+  setFieldText('field-send-message', lastTurn && reply ? '' : prompt);
   const evidence = source === 'official' ? ['board', 'notice'] : Object.hasOwn(FIELD_NOTES, source) ? [source] : [];
   const list = fieldElement('field-send-evidence');
   list.hidden = !evidence.length;
@@ -1103,5 +1131,5 @@ renderFieldLanguage();
 renderFieldDay();
 saveFieldDay();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
-  navigator.serviceWorker.register('./school-sw-v42.js', { updateViaCache: 'none' });
+  navigator.serviceWorker.register('./school-sw-v43.js', { updateViaCache: 'none' });
 });
