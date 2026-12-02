@@ -532,7 +532,8 @@ function renderFieldActions() {
     button.dataset.fieldAction = choice.id;
     button.append(fieldNode('strong', fieldCopy(choice.title)));
     if (!isFieldReconstruction()) {
-      button.append(fieldNode('span', fieldCopy(choice.cost ? 'cost' : 'freeReview', choice.cost), 'field-action-cost'));
+      const costLabel = choice.cost === 0 ? 'freeReview' : choice.cost === 1 ? 'costOne' : 'cost';
+      button.append(fieldNode('span', fieldCopy(costLabel, choice.cost), 'field-action-cost'));
     }
     button.append(fieldNode('small', fieldCopy(choice.detail)));
     button.addEventListener('click', choice.perform);
@@ -890,5 +891,5 @@ renderFieldLanguage();
 renderFieldDay();
 saveFieldDay();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
-  navigator.serviceWorker.register('./school-sw-v37.js', { updateViaCache: 'none' });
+  navigator.serviceWorker.register('./school-sw-v38.js', { updateViaCache: 'none' });
 });
