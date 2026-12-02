@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=39">
-  <script defer src="./school-copy.js?v=39"></script>
-  <script defer src="./school.js?v=39"></script>
+  <link rel="stylesheet" href="./school.css?v=40">
+  <script defer src="./school-copy.js?v=40"></script>
+  <script defer src="./school.js?v=40"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -61,11 +61,11 @@
       <p class="first-broadcast-role" data-t="firstBroadcastRole">너는 5학년 방송 당번. 두 반이 문제보다 정답을 먼저 들었어.</p>
       <div class="first-broadcast-rooms" aria-live="polite">
         <div class="first-room first-room-blue">
-          <strong data-t="classroomBlue">파랑 교실</strong>
+          <strong id="first-blue-label" data-t="classroomBlue">파랑 교실</strong>
           <p id="first-broadcast-blue"></p>
         </div>
         <div class="first-room first-room-yellow">
-          <strong data-t="classroomYellow">노랑 교실</strong>
+          <strong id="first-yellow-label" data-t="classroomYellow">노랑 교실</strong>
           <p id="first-broadcast-yellow"></p>
         </div>
       </div>
@@ -95,6 +95,12 @@
         <p class="backup-route" id="backup-route" role="status" hidden></p>
       </div>
       <div class="track" id="track" aria-hidden="true"></div>
+      <ol class="rewind-timeline" id="rewind-timeline" data-label="rewindTimelineLabel" hidden>
+        <li><time datetime="12:32">12:32</time><span data-t="rewindHere">되감은 지금</span></li>
+        <li><time datetime="12:36">12:36</time><span data-t="rewindLeak">정답 유출 예정</span></li>
+        <li><time datetime="12:40">12:40</time><span data-t="rewindAnnouncement">멈춘 우승 발표</span></li>
+      </ol>
+      <ol class="story-steps" id="quiz-steps" data-label="storyStepsLabel" hidden></ol>
     </section>
 
     <section class="loop-goals" id="loop-goals" aria-labelledby="goals-title" hidden>
@@ -165,8 +171,8 @@
                 <figure class="relay-rooms" id="relay-rooms">
                   <img src="./media/relay-classrooms.webp" width="1536" height="1024" alt="" fetchpriority="low" decoding="async">
                   <figcaption>
-                    <span class="relay-blue" data-t="classroomBlue">파랑 교실</span>
-                    <span class="relay-yellow" data-t="classroomYellow">노랑 교실</span>
+                    <span class="relay-blue" id="relay-blue-label" data-t="classroomBlue">파랑 교실</span>
+                    <span class="relay-yellow" id="relay-yellow-label" data-t="classroomYellow">노랑 교실</span>
                   </figcaption>
                   <div class="relay-choice-context" id="relay-choice-context" hidden>
                     <p id="relay-blue-choice" data-t="relayBlueChoice">“답을 들었는데, 풀어도 돼요?”</p>
@@ -412,9 +418,18 @@
   <dialog id="journal" aria-labelledby="journal-title">
     <div class="dialog-heading"><div><h2 id="journal-title" data-t="journalTitle">방송 수첩</h2><p id="journal-clock-note" data-t="journalPause">수첩을 보는 동안 방송 시계가 멈춥니다.</p><p class="dialog-pause" id="journal-dialog-pause" data-t="dialogIncidentPaused" hidden>12:36 대사 일시정지</p></div><button class="utility" id="journal-close" type="button" data-t="close">닫기</button></div>
     <div class="dialog-body">
-      <ol id="journal-clues" class="clues"></ol>
       <section id="compare-area" class="compare" aria-labelledby="compare-title">
         <h3 id="compare-title" data-t="compareTitle" tabindex="-1">녹음 두 개를 대조하기</h3>
+        <p id="compare-prompt" data-t="comparePrompt">마지막 소리가 같은 녹음 두 개를 고르세요.</p>
+        <div id="recording-pair" class="recording-pair" hidden>
+          <div class="compare-options" id="compare-options"></div>
+          <div id="recording-transport">
+            <p id="recording-active" class="recording-active"></p>
+            <div class="recording-controls" id="recording-controls"></div>
+            <button class="utility" id="recording-transcript" type="button" aria-controls="recording-tail-text" aria-expanded="false" data-t="recordingTailRead">끝부분 글로 보기</button>
+            <p id="recording-tail-text" hidden></p>
+          </div>
+        </div>
         <p id="compare-queue-note" class="compare-queue-note" data-t="compareQueueNote" hidden></p>
         <p id="recording-missing" data-t="recordingMissing" hidden>방송실에서 아침 연습 원본을 찾으면 두 소리를 비교할 수 있어요.</p>
         <div class="compare-result" id="compare-result" hidden>
@@ -445,17 +460,8 @@
             <button type="button" class="primary" id="connect" data-t="connect">12:36 재생표와 연결</button>
           </div>
         </div>
-        <p id="compare-prompt" data-t="comparePrompt">마지막 소리가 같은 녹음 두 개를 고르세요.</p>
-        <div id="recording-pair" class="recording-pair" hidden>
-          <div class="recording-sample" id="practice-sample" hidden>
-            <button class="utility" id="practice-listen" type="button" data-t="practiceSample">08:41 방송실 연습 원본 듣기</button>
-          </div>
-          <div class="recording-sample" id="leak-sample" hidden>
-            <button class="utility" id="leak-listen" type="button">12:36 교실 방송 녹음 듣기</button>
-          </div>
-        </div>
-        <div class="compare-options" id="compare-options"></div>
       </section>
+      <ol id="journal-clues" class="clues"></ol>
     </div>
     <div class="journal-caption" id="journal-caption" role="group" aria-labelledby="journal-caption-source">
       <div class="journal-caption-meta">
@@ -471,7 +477,6 @@
     <div class="journal-compare-actions" id="journal-compare-actions">
       <div id="compare-selection-summary" hidden>
         <span id="compare-selected-count"></span>
-        <ul id="compare-selection"></ul>
       </div>
       <button type="button" class="primary" id="compare" data-t="compare">두 녹음 대조</button>
     </div>
@@ -496,6 +501,6 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v39.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v40.js', { updateViaCache: 'none' }));</script>
 </body>
 </html>

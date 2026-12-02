@@ -186,6 +186,8 @@ function renderFieldLanguage() {
   fieldElement('field-result-back').href = './' + query;
   fieldElement('field-navigation').setAttribute('aria-label', fieldCopy('episodeNav'));
   fieldElement('field-time').setAttribute('aria-label', fieldCopy('clockLabel'));
+  fieldElement('field-rewind-timeline').setAttribute('aria-label', fieldCopy('rewindTimelineLabel'));
+  fieldElement('field-steps').setAttribute('aria-label', fieldCopy('storyStepsLabel'));
 }
 
 function fieldStory() {
@@ -293,8 +295,16 @@ function renderFieldRooms() {
   let blue = shared || (outcome === 'split' ? 'blueSplit' : run.hold ? 'blueWaiting' : 'blueBefore');
   let yellow = shared || (outcome === 'split' ? 'yellowSplit' : run.hold ? 'yellowWaiting' : 'yellowBefore');
   const opening = firstFieldChoice();
-  setFieldText('field-blue-label', opening ? 'fieldOpeningBlueRoute' : 'blue');
-  setFieldText('field-yellow-label', opening ? 'fieldOpeningYellowRoute' : 'yellow');
+  let states = [];
+  if (outcome === 'unified') states = ['fieldStateGymDeparted', 'fieldStateGymDeparted'];
+  else if (outcome === 'held') states = ['fieldStateWaiting', 'fieldStateWaiting'];
+  else if (outcome === 'split') states = ['fieldStateSplit', 'fieldStateSplit'];
+  else if (call) states = ['fieldStateListening', 'fieldStateListening'];
+  else if (confirmedBroadcast()) states = ['fieldStateGymReady', 'fieldStateGymReady'];
+  else if (run.hold) states = ['fieldStateStopped', 'fieldStateWaiting'];
+  else if (run.transmission) states = ['fieldStateChecking', 'fieldStateChecking'];
+  setFieldText('field-blue-label', states.length ? 'fieldRoomState' : 'fieldOpeningBlueRoute', fieldCopy('blue'), fieldCopy(states[0]));
+  setFieldText('field-yellow-label', states.length ? 'fieldRoomState' : 'fieldOpeningYellowRoute', fieldCopy('yellow'), fieldCopy(states[1]));
   if (opening) {
     blue = 'fieldOpeningBlue';
     yellow = 'fieldOpeningYellow';
@@ -472,6 +482,15 @@ function readFieldClues(action, clues) {
   });
 }
 
+function fieldDecision(id) {
+  const run = fieldGame.run;
+  if (run.elapsed !== LAST_TURN || isFieldReconstruction() || confirmedBroadcast()) return null;
+  if (id === 'send') return hasFieldProof()
+    ? ['decisionSend', 'decisionSendEffect'] : ['decisionGuess', 'decisionGuessEffect'];
+  if (id === 'hold' || (id === 'finish' && run.hold)) return ['decisionHold', 'decisionHoldEffect'];
+  return null;
+}
+
 function fieldActions() {
   const run = fieldGame.run;
   const remaining = FIELD_LIMIT - run.elapsed;
@@ -505,7 +524,7 @@ function fieldActions() {
     perform: () => openFieldSend() });
   choices.push({ id: 'wait', title: 'waitAction', detail: 'waitDetail', cost: 1, perform: () => advanceFieldDay('wait') });
   if (run.hold || run.transmission) choices.push(finish);
-  const primary = hasFieldProof() ? run.last === 'send' ? 'review' : 'send'
+  const primary = hasFieldProof() ? run.last === 'send' && run.elapsed < LAST_TURN ? 'review' : 'send'
     : run.elapsed === LAST_TURN ? run.hold ? 'finish' : 'hold'
       : run.transmission && !readThisRound('board') ? 'board'
         : run.elapsed >= NOTICE_TURN && !readThisRound('notice') ? 'notice'
@@ -562,27 +581,61 @@ function renderFieldActions() {
     const button = fieldNode('button', '', 'field-action ' + (choice.id === primary ? 'primary' : 'utility'));
     button.type = 'button';
     button.dataset.fieldAction = choice.id;
-    button.append(fieldNode('strong', fieldCopy(choice.title)));
+    const decision = fieldDecision(choice.id);
+    if (decision) button.classList.add('decision-card');
+    button.append(fieldNode('strong', fieldCopy(decision?.[0] ?? choice.title)));
     if (!isFieldReconstruction()) {
       const costLabel = choice.cost === 0 ? 'freeReview' : 'cost';
       button.append(fieldNode('span', fieldCopy(costLabel, choice.cost), 'field-action-cost'));
     }
-    button.append(fieldNode('small', fieldCopy(choice.detail)));
+    button.append(fieldNode('small', fieldCopy(decision?.[1] ?? choice.detail)));
     button.addEventListener('click', choice.perform);
     return button;
   });
-  if (primary && fieldMobile.matches && earlyFieldScene()) {
+  const lastChoices = buttons.filter((button) => button.classList.contains('decision-card'));
+  if (fieldMobile.matches && lastChoices.length) {
+    quick.replaceChildren(...lastChoices);
+    quick.hidden = false;
+  } else if (primary && fieldMobile.matches && earlyFieldScene()) {
     const alternative = buttons.find((button) => button.dataset.fieldAction === (firstFieldChoice() ? 'rooms' : 'hold'));
     quick.replaceChildren(...[alternative, buttons[0]].filter(Boolean));
     quick.hidden = false;
   }
-  list.replaceChildren(...buttons.filter((button) => !quick.contains(button)));
+  const ordered = [...lastChoices, ...buttons.filter((button) => !lastChoices.includes(button))];
+  list.replaceChildren(...ordered.filter((button) => !quick.contains(button)));
   if (!predict.hidden) {
     for (const option of predict.querySelectorAll('input')) {
       option.checked = fieldGame.run.predictions[option.name] === option.value;
     }
     fieldElement('field-predict-go').disabled = !hasPredictedBoth();
   }
+}
+
+function renderFieldGuide(early, reconstruction) {
+  const run = fieldGame.run;
+  const timeline = fieldElement('field-rewind-timeline');
+  timeline.hidden = fieldGame.loop < 2 || run.elapsed !== 0;
+  fieldElement('field-track').hidden = reconstruction || !timeline.hidden;
+  const steps = fieldElement('field-steps');
+  steps.hidden = early || Boolean(fieldOutcome());
+  let labels = ['stepReports', 'stepEvidence', 'stepDeparture'];
+  let current = hasFieldProof() ? 2 : run.goal === 'unified' || run.read.length ? 1 : 0;
+  if (reconstruction) {
+    labels = ['stepReports', 'stepPredict'];
+    current = canPredictDeparture() ? 1 : 0;
+  } else if (run.goal === 'held') {
+    labels = ['stepHold', 'stepReply', 'stepWait'];
+    current = !run.hold ? 0 : currentFieldBriefing() ? 1 : 2;
+  }
+  steps.replaceChildren(...(!steps.hidden ? labels.map((label, index) => {
+    const item = fieldNode('li');
+    const state = index === current ? 'current' : index < current ? 'done' : index === current + 1 ? 'next' : 'later';
+    item.dataset.state = state;
+    if (state === 'current') item.setAttribute('aria-current', 'step');
+    if (state === 'current' || state === 'next') item.append(fieldNode('span', fieldCopy(state === 'current' ? 'stepNow' : 'stepNext')));
+    item.append(document.createTextNode(fieldCopy(label)));
+    return item;
+  }) : []));
 }
 
 function renderFieldDay() {
@@ -606,7 +659,7 @@ function renderFieldDay() {
   setFieldText('field-clock-label', reconstruction ? 'originalClock' : 'departure');
   fieldElement('field-goal-open').hidden = fieldFinished() || Boolean(currentFieldBriefing()) || Boolean(fieldGame.run.goal) || !missingFieldGoal();
   fieldElement('field-count').textContent = fieldGame.notes.length;
-  fieldElement('field-track').hidden = reconstruction;
+  renderFieldGuide(early, reconstruction);
   fieldElement('field-track').replaceChildren(...Array.from({ length: FIELD_LIMIT }, (_, index) =>
     fieldNode('i', '', index < minute ? '' : index === LAST_TURN ? 'remaining deadline' : 'remaining')));
   renderFieldRooms();
@@ -676,12 +729,17 @@ function renderFieldComparison() {
     card.dataset.document = key;
     card.dataset.state = current ? 'current' : known ? 'remembered' : 'missing';
     const board = key === 'board';
+    const evidence = fieldCopy(known ? FIELD_NOTES[key].evidence : board ? 'compareBoardWhere' : 'compareNoticeWhere');
+    const description = fieldNode('dd', evidence);
+    const plan = fieldCopy('comparePlanB');
+    const match = evidence.indexOf(plan);
+    if (known && match !== -1) description.replaceChildren(evidence.slice(0, match), fieldNode('mark', plan), evidence.slice(match + plan.length));
     card.append(fieldNode('dt', fieldCopy(board ? 'compareBoard' : 'compareNotice')),
-      fieldNode('dd', fieldCopy(current ? 'thisRound' : known ? 'previousRound' : 'compareMissing')),
-      fieldNode('dd', fieldCopy(known ? FIELD_NOTES[key].evidence : board ? 'compareBoardWhere' : 'compareNoticeWhere')));
+      fieldNode('dd', fieldCopy(current ? 'thisRound' : known ? 'previousRound' : 'compareMissing')), description);
     return card;
   });
   fieldElement('field-comparison-docs').replaceChildren(...cards);
+  fieldElement('field-match').hidden = !hasFieldProof();
   const next = fieldElement('field-compare-next');
   const unchecked = docs.filter((key) => !readThisRound(key));
   const missing = unchecked[0];
@@ -695,8 +753,8 @@ function renderFieldComparison() {
     const hold = fieldElement('field-last-hold');
     hold.hidden = confirmedBroadcast() || Boolean(currentFieldBriefing());
     hold.dataset.action = run.hold ? 'finish' : 'hold';
-    setFieldText(hold.id, run.hold ? 'lastKeepHold' : 'lastHold');
-    hold.className = missing ? 'primary' : 'utility';
+    hold.replaceChildren(fieldNode('strong', fieldCopy('decisionHold')), fieldNode('small', fieldCopy('decisionHoldEffect')));
+    hold.className = (missing ? 'primary' : 'utility') + ' decision-card';
   }
   next.className = lastTurn && !missing ? 'primary' : 'utility';
   const actions = fieldElement(lastTurn ? 'field-last-options' : 'field-comparison-action');
@@ -708,8 +766,11 @@ function renderFieldComparison() {
   next.dataset.action = missing || 'send';
   const label = missing === 'board' ? (lastTurn ? 'lastReadBoard' : 'compareReadBoard')
     : missing === 'notice' ? (lastTurn ? 'lastReadNotice' : 'compareReadNotice')
-    : fieldGame.run.transmission ? 'compareCorrect' : 'comparePrepare';
-  setFieldText(next.id, label);
+    : lastTurn ? 'decisionSend' : fieldGame.run.transmission ? 'compareCorrect' : 'comparePrepare';
+  if (lastTurn) {
+    next.classList.add('decision-card');
+    next.replaceChildren(fieldNode('strong', fieldCopy(label)), fieldNode('small', fieldCopy(missing ? 'decisionClueEffect' : 'decisionSendEffect')));
+  } else setFieldText(next.id, label);
 }
 
 function openFieldNotebook(compare = false, view = null) {
@@ -941,5 +1002,5 @@ renderFieldLanguage();
 renderFieldDay();
 saveFieldDay();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
-  navigator.serviceWorker.register('./school-sw-v39.js', { updateViaCache: 'none' });
+  navigator.serviceWorker.register('./school-sw-v40.js', { updateViaCache: 'none' });
 });

@@ -7,10 +7,10 @@
   <meta name="description" content="한려 FM 2화. 8분을 되감아 5학년 두 교실에 같은 운동회 장소를 알려 주세요.">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=39">
-  <link rel="stylesheet" href="./episode-2.css?v=39">
-  <script defer src="./episode-2-copy.js?v=39"></script>
-  <script defer src="./episode-2.js?v=39"></script>
+  <link rel="stylesheet" href="./school.css?v=40">
+  <link rel="stylesheet" href="./episode-2.css?v=40">
+  <script defer src="./episode-2-copy.js?v=40"></script>
+  <script defer src="./episode-2.js?v=40"></script>
   <title>한려 FM 2화 · 두 반이 들은 안내가 달랐다</title>
 </head>
 <body class="field-day">
@@ -44,6 +44,12 @@
         <p id="field-clock-label" data-field-t="departure">08:40 · 두 반 출발</p>
         <button class="utility" type="button" id="field-goal-open" hidden data-field-t="openRemainingGoal">남은 결말 보기</button>
       </div>
+      <ol class="rewind-timeline" id="field-rewind-timeline" aria-label="되감은 뒤의 시각" hidden>
+        <li><time datetime="08:32">08:32</time><span data-field-t="rewindHere">돌아온 시각</span></li>
+        <li><time datetime="08:35">08:35</time><span data-field-t="rewindNotice">최종 공지</span></li>
+        <li><time datetime="08:40">08:40</time><span data-field-t="rewindDeparture">두 반 출발</span></li>
+      </ol>
+      <ol class="story-steps" id="field-steps" aria-label="이번 회차 진행 단계" hidden></ol>
     </section>
 
     <div class="field-layout">
@@ -154,16 +160,17 @@
       <button class="utility" id="field-notebook-close" type="button" data-field-t="close">닫기</button>
     </div>
     <div class="dialog-body">
+      <details id="field-comparison" class="field-comparison">
+        <summary data-field-t="compareDocuments">칠판 장소표와 최종 공지 대조</summary>
+        <dl id="field-comparison-docs"></dl>
+        <p id="field-match" class="field-match" data-field-t="compareMatch" hidden></p>
+        <div id="field-comparison-action"><button class="utility" type="button" id="field-compare-next" hidden></button></div>
+      </details>
       <blockquote id="field-notebook-question" hidden>
         <strong id="field-question-label"></strong>
         <p id="field-question-text"></p>
         <button class="utility" type="button" id="field-question-voice"></button>
       </blockquote>
-      <details id="field-comparison" class="field-comparison">
-        <summary data-field-t="compareDocuments">칠판 장소표와 최종 공지 대조</summary>
-        <dl id="field-comparison-docs"></dl>
-        <div id="field-comparison-action"><button class="utility" type="button" id="field-compare-next" hidden></button></div>
-      </details>
       <p id="field-notebook-empty" data-field-t="notebookEmpty">확인한 기록이 여기에 남습니다.</p>
       <ol class="clues" id="field-notes"></ol>
     </div>
