@@ -5,6 +5,7 @@ const FIELD_START = 32;
 const FIELD_LIMIT = 8;
 const NOTICE_TURN = 3;
 const LAST_TURN = FIELD_LIMIT - 1;
+const HOLD_CAPTION_MS = 4200;
 const FIELD_NOTES = {
   blue: { title: 'blueAction', detail: 'blueDetail', story: 'blueStory', note: 'blueNote', clip: 'field-blue', speaker: 'blue' },
   yellow: { title: 'yellowAction', detail: 'yellowDetail', story: 'yellowStory', note: 'yellowNote', clip: 'field-yellow', speaker: 'yellow' },
@@ -115,9 +116,11 @@ const fieldCopy = (key, ...values) => (FIELD_COPY[key]?.[fieldGame.language === 
 const setFieldText = (id, key, ...values) => { fieldElement(id).textContent = fieldCopy(key, ...values); };
 const fieldDesk = fieldElement('field-notebook');
 const fieldSend = fieldElement('field-send');
+const fieldMobile = window.matchMedia('(max-width: 700px)');
 let fieldAudio;
 let fieldAudioError = false;
 let sceneAudioPosition = 0;
+let holdReplyTimer;
 let notebookVoice;
 let notebookVoiceKey = '';
 let notebookVoicePosition = 0;
@@ -139,6 +142,12 @@ function saveFieldDay() {
 
 const readThisRound = (key) => fieldGame.run.read.includes(key);
 const firstFieldChoice = () => fieldGame.loop === 1 && fieldGame.run.elapsed === 0 && !fieldGame.run.goal;
+const earlyFieldScene = () => firstFieldChoice() || (fieldGame.loop === 1 && fieldGame.run.elapsed <= 2
+  && ['hold', 'rooms'].includes(fieldGame.run.last));
+const canCheckBothOpeningReports = () => fieldGame.loop === 1 && fieldGame.run.elapsed === 1 && fieldGame.run.last === 'hold';
+const isHoldCall = (briefing) => briefing?.kind === 'hold' && briefing.beat === 'call';
+const canCheckReportsFromReply = () => currentFieldBriefing()?.kind === 'hold' && currentFieldBriefing().beat === 'reply'
+  && canCheckBothOpeningReports();
 const hasFieldProof = () => readThisRound('board') && readThisRound('notice');
 const confirmedBroadcast = () => fieldGame.run.transmission?.source === 'official'
   && fieldGame.run.transmission.venue === 'gym' && hasFieldProof();
@@ -218,13 +227,28 @@ function renderFieldAudio() {
   voice.hidden = !fieldStory().clip;
   setFieldText(voice.id, fieldAudio ? 'pauseVoice' : fieldAudioError ? 'audioError' : sceneAudioPosition ? 'resumeVoice' : 'listen');
   const live = currentFieldBriefing();
+  const checkReports = canCheckReportsFromReply();
+  fieldElement('field-live-actions').hidden = !live;
+  fieldElement('field-live-check').hidden = !checkReports;
   const next = fieldElement('field-live-advance');
-  next.hidden = !live;
+  next.className = checkReports ? 'utility' : 'primary';
   if (live) {
     const label = live.beat === 'ready' ? 'finishAction' : live.beat === 'call' ? fieldAudio ? 'liveSkipCall' : 'liveNext'
-      : fieldAudio ? 'liveSkipReply' : fieldFinished() && live.kind === 'hold' ? 'liveToResult' : 'liveReadReply';
+      : checkReports ? 'liveOtherActions'
+        : fieldAudio ? 'liveSkipReply' : fieldFinished() && live.kind === 'hold' ? 'liveToResult' : 'liveReadReply';
     setFieldText(next.id, label);
   }
+  if (checkReports) setFieldText('field-live-check-cost', 'cost', 1);
+  scheduleHoldReply();
+}
+
+function scheduleHoldReply() {
+  clearTimeout(holdReplyTimer);
+  const briefing = currentFieldBriefing();
+  if (!isHoldCall(briefing) || fieldAudio || sceneAudioPosition || fieldDesk.open || document.hidden) return;
+  holdReplyTimer = setTimeout(() => {
+    if (currentFieldBriefing() === briefing) advanceFieldBriefing();
+  }, HOLD_CAPTION_MS);
 }
 
 function stopFieldAudio(resume = false) {
@@ -251,7 +275,8 @@ function playFieldAudio() {
   player.addEventListener('ended', () => {
     if (fieldAudio !== player) return;
     settle();
-    if (currentFieldBriefing()) advanceFieldBriefing();
+    const briefing = currentFieldBriefing();
+    if (briefing && (briefing.kind !== 'hold' || isHoldCall(briefing))) advanceFieldBriefing();
   }, { once: true });
   player.addEventListener('error', () => settle(true), { once: true });
   player.play().catch(() => settle(true));
@@ -267,7 +292,10 @@ function renderFieldRooms() {
     : call ? briefing.kind === 'hold' ? 'liveWaitReply' : 'liveAwaiting' : confirmedBroadcast() ? 'bothConfirmed' : '';
   let blue = shared || (outcome === 'split' ? 'blueSplit' : run.hold ? 'blueWaiting' : 'blueBefore');
   let yellow = shared || (outcome === 'split' ? 'yellowSplit' : run.hold ? 'yellowWaiting' : 'yellowBefore');
-  if (firstFieldChoice()) {
+  const opening = firstFieldChoice();
+  setFieldText('field-blue-label', opening ? 'fieldOpeningBlueRoute' : 'blue');
+  setFieldText('field-yellow-label', opening ? 'fieldOpeningYellowRoute' : 'yellow');
+  if (opening) {
     blue = 'fieldOpeningBlue';
     yellow = 'fieldOpeningYellow';
   } else if (run.last === 'rooms' && !outcome) {
@@ -427,8 +455,8 @@ function displayFieldTurn() {
     fieldElement('field-result-title').focus({ preventScroll: true });
     fieldElement('field-result').scrollIntoView({ block: 'nearest' });
   } else {
-    const next = currentFieldBriefing() ? fieldElement('field-live-advance')
-      : document.querySelector('#field-action-list .primary, #field-predict-form:not([hidden]) input');
+    const next = currentFieldBriefing() ? fieldElement(canCheckReportsFromReply() ? 'field-live-check' : 'field-live-advance')
+      : document.querySelector('#field-quick-actions .primary, #field-action-list .primary, #field-predict-form:not([hidden]) input');
     next?.focus({ preventScroll: true });
     if (next && next.getBoundingClientRect().bottom > innerHeight) next.scrollIntoView({ block: 'end' });
   }
@@ -470,7 +498,7 @@ function fieldActions() {
     perform: () => readFieldClues('rooms', ['blue', 'yellow']) };
   if (firstFieldChoice()) return { primary: 'hold', choices: [hold, rooms] };
   if (!run.hold) choices.push(hold);
-  if (fieldGame.loop === 1 && run.elapsed === 1 && run.last === 'hold') choices.push(rooms);
+  if (canCheckBothOpeningReports()) choices.push(rooms);
   if (run.transmission) choices.push({ id: 'review', title: 'reviewAction', detail: 'reviewDetail', cost: 0,
     perform: () => openFieldNotebook(true) });
   choices.push({ id: 'send', title: run.transmission ? 'correctAction' : 'sendAction', detail: 'sendDetail', cost: 1,
@@ -513,6 +541,10 @@ function renderFieldActions() {
   predict.hidden = !canPredictDeparture();
   document.body.dataset.fieldPredict = String(!predict.hidden);
   const inactive = fieldFinished() || Boolean(currentFieldBriefing());
+  const quick = fieldElement('field-quick-actions');
+  const list = fieldElement('field-action-list');
+  quick.replaceChildren();
+  quick.hidden = true;
   fieldElement('field-actions').hidden = inactive;
   if (inactive) return;
   const run = fieldGame.run;
@@ -526,19 +558,25 @@ function renderFieldActions() {
   if (isFieldReconstruction()) setFieldText('field-phase', primary === 'blue' ? 'goalBlueFirst'
     : primary === 'yellow' ? 'goalYellowNext' : 'goalViewOriginal');
   const order = primary ? [choices.find((choice) => choice.id === primary), ...choices.filter((choice) => choice.id !== primary)] : [];
-  fieldElement('field-action-list').replaceChildren(...order.map((choice) => {
+  const buttons = order.map((choice) => {
     const button = fieldNode('button', '', 'field-action ' + (choice.id === primary ? 'primary' : 'utility'));
     button.type = 'button';
     button.dataset.fieldAction = choice.id;
     button.append(fieldNode('strong', fieldCopy(choice.title)));
     if (!isFieldReconstruction()) {
-      const costLabel = choice.cost === 0 ? 'freeReview' : choice.cost === 1 ? 'costOne' : 'cost';
+      const costLabel = choice.cost === 0 ? 'freeReview' : 'cost';
       button.append(fieldNode('span', fieldCopy(costLabel, choice.cost), 'field-action-cost'));
     }
     button.append(fieldNode('small', fieldCopy(choice.detail)));
     button.addEventListener('click', choice.perform);
     return button;
-  }));
+  });
+  if (primary && fieldMobile.matches && earlyFieldScene()) {
+    const alternative = buttons.find((button) => button.dataset.fieldAction === (firstFieldChoice() ? 'rooms' : 'hold'));
+    quick.replaceChildren(...[alternative, buttons[0]].filter(Boolean));
+    quick.hidden = false;
+  }
+  list.replaceChildren(...buttons.filter((button) => !quick.contains(button)));
   if (!predict.hidden) {
     for (const option of predict.querySelectorAll('input')) {
       option.checked = fieldGame.run.predictions[option.name] === option.value;
@@ -550,7 +588,9 @@ function renderFieldActions() {
 function renderFieldDay() {
   const minute = fieldGame.run.elapsed;
   const opening = firstFieldChoice();
+  const early = earlyFieldScene();
   document.body.dataset.fieldOpening = String(opening);
+  document.body.dataset.fieldEarly = String(early);
   document.body.dataset.fieldProgress = String(minute > 0);
   const timer = fieldElement('field-time');
   timer.closest('.field-clock').dataset.urgent = String(minute >= LAST_TURN && !fieldFinished());
@@ -560,8 +600,8 @@ function renderFieldDay() {
   setFieldText('field-budget', reconstruction ? 'originalProgress' : fieldFinished() ? 'timeEnd' : 'movesLeft',
     reconstruction ? confirmedOriginalDirections() : FIELD_LIMIT - minute);
   setFieldText('field-loop', 'round', fieldGame.loop);
-  setFieldText('field-title', opening ? 'fieldOpeningTitle' : 'title');
-  setFieldText('field-goal', opening ? 'fieldOpeningGoal' : fieldGame.run.goal ? FIELD_GOALS[fieldGame.run.goal].question : 'goal');
+  setFieldText('field-title', early ? 'fieldOpeningTitle' : 'title');
+  setFieldText('field-goal', early ? 'fieldOpeningGoal' : fieldGame.run.goal ? FIELD_GOALS[fieldGame.run.goal].question : 'goal');
   if (fieldGame.run.last === 'reconstruct') setFieldText('field-goal', 'goalOriginal');
   setFieldText('field-clock-label', reconstruction ? 'originalClock' : 'departure');
   fieldElement('field-goal-open').hidden = fieldFinished() || Boolean(currentFieldBriefing()) || Boolean(fieldGame.run.goal) || !missingFieldGoal();
@@ -701,6 +741,7 @@ function openFieldNotebook(compare = false, view = null) {
   }));
   fieldDesk.returnValue = '';
   fieldDesk.showModal();
+  scheduleHoldReply();
   fieldDesk.querySelector('.dialog-body').scrollTop = view?.scroll ?? 0;
   const focusTarget = view ? fieldElement('field-compare-next') : compare === true ? comparison.querySelector('summary')
     : fieldElement('field-notebook-close');
@@ -770,6 +811,7 @@ fieldElement('field-last-hold').addEventListener('click', (event) => {
 });
 fieldDesk.addEventListener('close', () => {
   pauseNotebookVoice();
+  scheduleHoldReply();
   const question = notebookQuestion();
   if (question && fieldStory().clip === question.clip) {
     sceneAudioPosition = notebookVoicePosition;
@@ -814,6 +856,7 @@ fieldElement('field-send-form').addEventListener('submit', (event) => {
 fieldElement('field-sound').addEventListener('click', () => {
   fieldGame.sound = !fieldGame.sound;
   if (!fieldGame.sound) stopFieldAudio();
+  else if (isHoldCall(currentFieldBriefing()) && !fieldAudio) playFieldAudio();
   saveFieldDay();
   renderFieldAudio();
 });
@@ -823,6 +866,13 @@ fieldElement('field-voice').addEventListener('click', () => {
   renderFieldAudio();
 });
 fieldElement('field-live-advance').addEventListener('click', advanceFieldBriefing);
+fieldElement('field-live-check').addEventListener('click', () => {
+  if (!canCheckReportsFromReply()) return;
+  fieldGame.run.briefing = null;
+  readFieldClues('rooms', ['blue', 'yellow']);
+});
+fieldMobile.addEventListener('change', renderFieldActions);
+document.addEventListener('visibilitychange', scheduleHoldReply);
 function rewindFieldDay(goal = '') {
   if (currentFieldBriefing() || (!fieldFinished() && !goal)) return;
   stopFieldAudio();
@@ -891,5 +941,5 @@ renderFieldLanguage();
 renderFieldDay();
 saveFieldDay();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
-  navigator.serviceWorker.register('./school-sw-v38.js', { updateViaCache: 'none' });
+  navigator.serviceWorker.register('./school-sw-v39.js', { updateViaCache: 'none' });
 });

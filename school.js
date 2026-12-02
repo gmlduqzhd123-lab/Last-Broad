@@ -1565,7 +1565,7 @@ function actionChoices() {
       run.queued = true;
     }));
     if (r.mic) {
-      const detail = r.elapsed === CUE_TIME - 1 ? 'muteDeadlineDetail' : 'muteDetail';
+      const detail = openingTurn() ? 'openingMuteDetail' : r.elapsed === CUE_TIME - 1 ? 'muteDeadlineDetail' : 'muteDetail';
       offer('mute', detail, () => step('micMessage', (run) => { run.mic = false; learn('mic'); }));
     }
     if (!known('schedule')) offer('schedule', 'scheduleDetail', () => step('scheduleMessage', learnSchedule));
@@ -1654,7 +1654,8 @@ function renderChoices() {
     button.dataset.action = id;
     button.dataset.primary = String(index === 0);
     const title = node('span', '', 'action-top');
-    title.append(node('strong', t(label)), node('small', t(free ? 'noCost' : cost === 1 ? 'oneActionClock' : 'actionClock', cost)));
+    const costLabel = free ? 'noCost' : detail === 'openingMuteDetail' ? 'oneMinuteClock' : cost === 1 ? 'oneActionClock' : 'actionClock';
+    title.append(node('strong', t(label)), node('small', t(costLabel, cost)));
     const warning = ['handoffClueCost', 'finalClueCost', 'muteDeadlineDetail'].includes(detail);
     button.append(title, node('span', t(detail), warning ? 'action-detail action-warning' : 'action-detail'));
     if (!free && id !== 'swap' && r.elapsed + cost === CUE_TIME) {
@@ -3277,7 +3278,10 @@ function renderFirstBroadcast() {
   text('first-broadcast-blue', held ? 'firstBroadcastBlueHeld' : 'firstBroadcastBlue');
   text('first-broadcast-yellow', held ? 'firstBroadcastYellowHeld' : 'firstBroadcastYellow');
   $('first-broadcast-jiu').hidden = !held;
-  text('first-broadcast-action', held ? 'firstBroadcastRewind' : 'firstBroadcastPause');
+  const action = $('first-broadcast-action');
+  action.textContent = t(held ? 'firstBroadcastRewind' : 'firstBroadcastPause');
+  if (held) action.setAttribute('aria-describedby', 'first-broadcast-jiu');
+  else action.removeAttribute('aria-describedby');
   renderSound();
   return true;
 }

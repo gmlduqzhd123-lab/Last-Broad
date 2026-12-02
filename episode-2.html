@@ -7,11 +7,11 @@
   <meta name="description" content="한려 FM 2화. 8분을 되감아 5학년 두 교실에 같은 운동회 장소를 알려 주세요.">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=38">
-  <link rel="stylesheet" href="./episode-2.css?v=38">
-  <script defer src="./episode-2-copy.js?v=38"></script>
-  <script defer src="./episode-2.js?v=38"></script>
-  <title>한려 FM 2화 · 운동회 장소가 두 곳으로 방송됐다</title>
+  <link rel="stylesheet" href="./school.css?v=39">
+  <link rel="stylesheet" href="./episode-2.css?v=39">
+  <script defer src="./episode-2-copy.js?v=39"></script>
+  <script defer src="./episode-2.js?v=39"></script>
+  <title>한려 FM 2화 · 두 반이 들은 안내가 달랐다</title>
 </head>
 <body class="field-day">
   <header class="topbar">
@@ -41,7 +41,7 @@
       </div>
       <div class="track" id="field-track" aria-hidden="true"></div>
       <div class="field-clock-foot">
-        <p id="field-clock-label" data-field-t="departure">08:40 · 두 교실 출발</p>
+        <p id="field-clock-label" data-field-t="departure">08:40 · 두 반 출발</p>
         <button class="utility" type="button" id="field-goal-open" hidden data-field-t="openRemainingGoal">남은 결말 보기</button>
       </div>
     </section>
@@ -51,16 +51,16 @@
         <div class="field-scene">
           <div class="field-title-row">
             <p id="field-loop"></p>
-            <h1 id="field-title" data-field-t="title">운동회 장소가 두 곳으로 방송됐다</h1>
+            <h1 id="field-title" data-field-t="title">두 반이 들은 안내가 달랐다</h1>
             <p id="field-goal" data-field-t="goal">08:40까지 오늘 장소를 확인해 두 교실에 함께 방송하자.</p>
           </div>
           <figure class="relay-rooms field-rooms" id="field-rooms">
             <img src="./media/relay-classrooms.webp" alt="" width="1536" height="1024" fetchpriority="high">
             <figcaption>
-              <span class="relay-blue" data-field-t="blue">파랑 교실</span>
-              <span class="relay-yellow" data-field-t="yellow">노랑 교실</span>
+              <span class="relay-blue" id="field-blue-label" data-field-t="blue">파랑 교실</span>
+              <span class="relay-yellow" id="field-yellow-label" data-field-t="yellow">노랑 교실</span>
             </figcaption>
-            <div class="field-feed">
+            <div class="field-feed" aria-live="polite" aria-atomic="true">
               <p id="field-blue-status"></p>
               <p id="field-yellow-status"></p>
             </div>
@@ -72,7 +72,13 @@
             </div>
             <button class="utility" id="field-voice" type="button" hidden data-field-t="listen">음성 듣기</button>
           </div>
-          <button class="utility" id="field-live-advance" type="button" hidden></button>
+          <div class="field-action-dock field-live-actions" id="field-live-actions" hidden>
+            <button class="utility" id="field-live-advance" type="button"></button>
+            <button class="primary field-action" id="field-live-check" type="button" hidden>
+              <strong data-field-t="fieldOpeningHear">두 반이 들은 안내 확인</strong>
+              <span class="field-action-cost" id="field-live-check-cost"></span>
+            </button>
+          </div>
         </div>
         <section class="field-result" id="field-result" aria-labelledby="field-result-title" hidden>
           <div class="field-result-title">
@@ -97,6 +103,7 @@
           <h2 id="field-actions-title" data-field-t="actions">지금 할 행동</h2>
           <p id="field-phase" role="status"></p>
         </div>
+        <div class="field-action-dock" id="field-quick-actions" hidden></div>
         <div class="field-action-list" id="field-action-list"></div>
         <form id="field-predict-form" hidden>
           <fieldset class="field-prediction" aria-describedby="field-blue-said">
