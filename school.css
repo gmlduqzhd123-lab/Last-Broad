@@ -95,7 +95,7 @@ main { padding-block: 20px 36px; }
 .first-broadcast-controls { display: grid; gap: 6px; }
 .first-broadcast-jiu { color: var(--mint); }
 #first-broadcast-action { justify-self: start; min-width: min(100%, 245px); min-height: 48px; }
-body[data-first-broadcast="true"] .tools :is([data-ys-install], [data-qr], .play-tools) { display: none; }
+body[data-first-broadcast="true"] .tools .play-tools { display: none; }
 .guided-action:empty { display: none; }
 .guided-action { margin-top: 8px; }
 .guided-action .action { max-width: 34rem; }
