@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=44">
-  <script defer src="./school-copy.js?v=44"></script>
-  <script defer src="./school.js?v=44"></script>
+  <link rel="stylesheet" href="./school.css?v=45">
+  <script defer src="./school-copy.js?v=45"></script>
+  <script defer src="./school.js?v=45"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -31,7 +31,7 @@
         <div><strong data-t="brand">한려 FM</strong><span data-t="school">여수한려초등학교</span></div>
       </div>
       <div class="tools">
-        <button class="utility" type="button" data-ys-install>📲 <span class="ys-wide">앱 </span>설치</button>
+        <button class="utility" type="button" data-ys-install>📲 <span class="ys-wide" data-t="install">앱 설치</span><span class="ys-narrow" data-t="installShort">설치</span></button>
         <button class="utility" type="button" data-qr aria-label="QR 코드로 접속">📱 QR</button>
         <div class="play-tools" id="desktop-play-tools">
           <button class="utility" id="sound" type="button" aria-pressed="false"></button>
@@ -43,6 +43,7 @@
           <div class="menu-items">
             <button class="utility" id="language" type="button"></button>
             <button class="utility" id="replay-intro" type="button" data-t="replayIntro">오프닝 다시 보기</button>
+            <button class="utility menu-qr" type="button" data-qr data-t="menuQr">📱 QR 코드로 공유</button>
             <button class="utility" id="menu-ending-records" type="button" data-t="endingRecords" aria-haspopup="dialog" hidden>결말 기록</button>
             <button class="utility" id="menu-epilogue" type="button" aria-haspopup="dialog" hidden>12:41 후일담 보기</button>
           </div>
@@ -515,6 +516,9 @@
     <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
     <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
   </dialog>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./school-sw-v44.js', { updateViaCache: 'none' }));</script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    navigator.serviceWorker.ready.then((registration) => registration.active?.postMessage({ cacheEpisode: 'school' }));
+  });</script>
 </body>
 </html>

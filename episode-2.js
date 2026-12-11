@@ -1161,5 +1161,6 @@ renderFieldLanguage();
 renderFieldDay();
 saveFieldDay();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
-  navigator.serviceWorker.register('./school-sw-v44.js', { updateViaCache: 'none' });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+  navigator.serviceWorker.ready.then((registration) => registration.active?.postMessage({ cacheEpisode: 'field' }));
 });
