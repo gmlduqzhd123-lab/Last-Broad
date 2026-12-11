@@ -1,0 +1,13 @@
+{
+  "name": "last-broad",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "test": "node tools/bump-version.mjs --check && playwright test",
+    "bump": "node tools/bump-version.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
