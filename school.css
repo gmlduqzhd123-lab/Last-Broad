@@ -759,3 +759,43 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
 .ys-credit a { color: inherit; }
 @media (max-width: 700px) { .ys-wide { display: none; } .tools { gap: 5px; } .tools .utility { padding-inline: 7px; } }
 @media (max-width: 400px) { .tools .utility { padding-inline: 5px; font-size: .74rem; } .brand > div > span { display: none; } }
+
+/* ── 2026-12 가독성·밀도 개선 ───────────────────────────── */
+/* 사진 위 글자: 위쪽까지 어둡게 덮고 글자에 그림자를 둔다 */
+.scene::before { background: linear-gradient(0deg, #111a20 1%, #111a20f0 24%, #121d24c7 58%, #0e1820a6); }
+.scene :is(#place, .public-score, #game-title, #scene-line, #public-score-pending) { text-shadow: 0 1px 3px #05090dd9, 0 0 12px #05090d99; }
+.first-room { background-image: linear-gradient(0deg, #151525 12%, #151525e6 50%, #15152566 82%, #15152533), url("./media/relay-classrooms.webp"); }
+.first-room :is(strong, p) { text-shadow: 0 1px 3px #05090de6; }
+
+/* 행동 카드: 좁은 칸에서는 시간 표시를 제목 아래로 내려 제목이 세 줄로 쪼개지지 않게 */
+.action-top { flex-wrap: wrap; row-gap: 2px; }
+.action-top strong { flex: 1 1 auto; }
+.action-top small { flex: 0 0 auto; }
+
+/* 메뉴 안 QR은 휴대폰에서만, 상단 QR은 큰 화면에서만 */
+.menu-qr, .ys-narrow { display: none; }
+
+@media (min-width: 701px) {
+  /* 스크롤해도 방송 콘솔이 옆에 남게 */
+  .play-grid > .console { position: sticky; top: 12px; }
+}
+
+@media (max-width: 700px) {
+  .tools > [data-qr] { display: none; }
+  .menu-qr { display: inline-flex; align-items: center; justify-content: center; }
+  /* 시간표·콘솔 칸을 한 줄 높이로 줄인다 */
+  .rewind-timeline { gap: 4px; }
+  .rewind-timeline li { padding: 3px 6px; gap: 0; font-size: .72rem; }
+  .rewind-timeline li time { font-size: .82rem; }
+  .story-steps li { padding: 2px 6px; font-size: .76rem; }
+  .channels { gap: 4px; }
+  .channel { min-height: 0; gap: 0; padding: 4px 6px; font-size: .8rem; line-height: 1.3; }
+  #mobile-play-tools #sound { max-inline-size: none; white-space: nowrap; padding-inline: 7px; }
+  .ys-wide { display: none; }
+  .ys-narrow { display: inline; }
+  /* 첫 화면: 빈 공간 대신 교실 사진을 더 크게 보여 주고 글은 아래쪽 어두운 부분에 */
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  /* 사진(반쪽 = 가로:세로 3:4)이 카드를 꽉 채우도록 카드 비율을 맞춘다 */
+  .first-room { aspect-ratio: 3 / 4; }
+}
