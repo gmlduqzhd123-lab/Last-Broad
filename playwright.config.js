@@ -13,6 +13,7 @@ export default defineConfig({
   projects: [
     { name: 'phone-320', use: { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true } },
     { name: 'phone', use: { ...devices['iPhone 13'], browserName: 'chromium' } },
+    { name: 'phone-landscape', use: { ...devices['iPhone 13 landscape'], browserName: 'chromium' } },
     { name: 'desktop', use: { viewport: { width: 1366, height: 860 } } },
   ],
 });

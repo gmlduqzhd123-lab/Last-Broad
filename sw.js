@@ -14,7 +14,7 @@ const RUNTIME = ['school.css', 'school-copy.js', 'school.js', 'episode-2.css', '
 const runtimeUrls = new Set(RUNTIME.map((path) => new URL(path, self.registration.scope).href));
 const SHELL = [
   './', './index.html', './episode-2.html', ...RUNTIME,
-  './media/school-studio.webp', './media/relay-classrooms.webp', './manifest.webmanifest', './ys-install.js', './ys-qr.js', './qr.svg',
+  './media/school-studio.webp', './media/relay-classrooms.webp', './manifest.webmanifest', './ys-install.js', './ys-qr.js', './qr.svg', './qr-episode-2.svg',
   './icons/favicon-32.png', './icons/icon-192.png', './icons/apple-touch-icon.png',
 ];
 

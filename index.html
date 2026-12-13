@@ -32,7 +32,7 @@
       </div>
       <div class="tools">
         <button class="utility" type="button" data-ys-install>📲 <span class="ys-wide" data-t="install">앱 설치</span><span class="ys-narrow" data-t="installShort">설치</span></button>
-        <button class="utility" type="button" data-qr aria-label="QR 코드로 접속">📱 QR</button>
+        <button class="utility" type="button" data-qr data-label="qrLabel" aria-label="QR 코드로 공유">📱 QR</button>
         <div class="play-tools" id="desktop-play-tools">
           <button class="utility" id="sound" type="button" aria-pressed="false"></button>
           <button class="utility journal-button" id="journal-open" type="button" aria-haspopup="dialog"><span data-t="journal">수첩</span><span id="journal-count" class="count"></span></button>
@@ -390,7 +390,7 @@
         <p id="intro-caption" role="status"></p>
       </div>
     </div>
-    <progress id="intro-progress" max="20000" value="0" aria-label="오프닝 진행"></progress>
+    <progress id="intro-progress" max="20000" value="0" data-label="introProgressLabel" aria-label="오프닝 진행"></progress>
     <div class="dialog-actions">
       <button class="utility" id="intro-sound" type="button" aria-pressed="false"></button>
       <button class="primary" id="intro-start" type="button" data-t="start">바로 시작</button>

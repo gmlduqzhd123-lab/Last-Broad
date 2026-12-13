@@ -266,7 +266,7 @@ let endingRecordsReturn;
 let monitorSelection;
 let pendingInvestigation;
 const selected = new Set(game.compared ? MATCHING_RECORDINGS.filter((id) => game.known.includes(id)) : []);
-const mobileClock = window.matchMedia('(max-width: 700px)');
+const mobileClock = window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)');
 const mobileActions = $('mobile-actions');
 const otherActions = $('other-actions-dialog');
 const investigationConfirm = $('investigation-confirm');

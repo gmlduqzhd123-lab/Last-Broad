@@ -43,6 +43,8 @@ test('1화: 첫 방송을 멈추고 8분 되감으면 결승 준비 화면이 �
   await expect(page.locator('#game')).toBeVisible();
   await expect(page.locator('#mission')).not.toBeEmpty();
   await expect(page.locator('#clock')).toHaveText('12:32');
+  // 가로로 든 휴대폰에서도 첫 행동이 스크롤 없이 보여야 한다
+  await expect(page.locator('.action[data-primary="true"]:visible').first()).toBeInViewport();
 
   // 첫 행동(마이크 끄기)을 하면 시계가 1분 간다
   await page.locator('.action[data-primary="true"]:visible').first().click();
