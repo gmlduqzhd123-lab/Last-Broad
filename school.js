@@ -2442,6 +2442,11 @@ function renderMobileControls(focused) {
     && Boolean($('opening-action').children.length || $('guided-action').children.length);
   guidedMenu.hidden = !desktopGuide;
   if (!desktopGuide) guidedMenu.open = false;
+  // 큰 화면: '다른 행동'을 장면 카드 안 대표 행동 바로 아래에 둔다
+  const guideHost = $('guided-action').children.length ? $('guided-action') : $('opening-action');
+  if (desktopGuide) { if (guideHost.nextElementSibling !== guidedMenu) guideHost.after(guidedMenu); }
+  else if (guidedMenu.parentElement !== $('choices')) $('actions-home').after(guidedMenu);
+  $('choices').dataset.guided = String(desktopGuide);
   const actionsSlot = $(mobileClock.matches && otherActions?.open ? 'other-actions-list'
     : desktopGuide ? 'guided-other-actions' : 'actions-home');
   if (actionsSlot && actions.parentElement !== actionsSlot) actionsSlot.append(actions);
@@ -2832,9 +2837,9 @@ function renderJournal() {
     source.addEventListener('click', () => {
       if (recordingSource === id) return;
       clearJournalPlayback();
-      text('journal-caption-source', 'journalCaptionTitle');
-      text('journal-caption-text', 'journalCaptionPrompt');
       renderRecordingTransport(id);
+      // 위에서 고른 녹음을 아래 자막 칸에도 바로 올려 둔다 (재생은 누를 때)
+      selectJournalRecording($('recording-full'));
     });
     const button = node('button', '', 'utility');
     button.type = 'button';
@@ -3029,6 +3034,8 @@ function openJournal() {
     const last = $('recording-pair').querySelector(selector) ?? $('journal-clues').querySelector(selector);
     if (last) selectJournalRecording(last);
   }
+  // 마지막으로 들은 녹음이 없으면, 강조된 녹음을 자막 칸에 올려 둔다
+  if (!journalTrack && $('recording-full')) selectJournalRecording($('recording-full'));
   $('journal').querySelector('.dialog-body').scrollTop = 0;
 }
 $('compare-replace-cancel').addEventListener('click', () => {

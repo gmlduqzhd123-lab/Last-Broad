@@ -804,3 +804,7 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
 .tools > .utility, .tools > .episode-link, .tools .menu > summary { min-width: 44px; }
 /* 아래쪽 안내 링크도 누르기 쉬운 높이(24px 이상) */
 .ys-credit a { display: inline-block; padding-block: 5px; }
+/* 큰 화면에서 행동이 모두 장면 카드로 옮겨 가면 빈 '지금 할 일' 칸은 숨긴다 */
+#choices[data-guided="true"]:not(:has(#review:not([hidden]), #backup-deadline-note:not([hidden]), #actions-home > *)) { display: none; }
+.scene .guided-other-actions { margin-top: 8px; }
+.scene .guided-other-actions > summary { background: #2b283ee6; }
