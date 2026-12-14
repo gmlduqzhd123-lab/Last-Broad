@@ -781,7 +781,7 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
 }
 
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
-  .tools > [data-qr] { display: none; }
+  /* 엽쌤 공통: 상단 📱 QR은 휴대폰에서도 보이게 (메뉴 안 QR도 그대로) */
   .menu-qr { display: inline-flex; align-items: center; justify-content: center; }
   /* 시간표·콘솔 칸을 한 줄 높이로 줄인다 */
   .rewind-timeline { gap: 4px; }
