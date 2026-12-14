@@ -91,15 +91,17 @@ test('2화: 공지를 확인하고 체육관으로 방송하면 두 반이 같�
   expect(errors).toEqual([]);
 });
 
-test('메뉴: 휴대폰에서는 QR이 메뉴 안에, 큰 화면에서는 위쪽 줄에 있다', async ({ page, isMobile }) => {
+test('QR: 위쪽 줄 QR은 모든 화면에서 보이고, 휴대폰은 메뉴 안에도 있다', async ({ page, isMobile }) => {
   await page.goto('./');
   const topQr = page.locator('.tools > [data-qr]');
+  await expect(topQr).toBeVisible();
+  await topQr.click();
+  await expect(page.locator('.yq-back')).toBeVisible();
   if (isMobile) {
-    await expect(topQr).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.yq-back')).toBeHidden();
     await page.locator('#menu summary').click();
     await page.locator('.menu-qr').click();
-  } else {
-    await topQr.click();
+    await expect(page.locator('.yq-back')).toBeVisible();
   }
-  await expect(page.locator('.yq-back')).toBeVisible();
 });
