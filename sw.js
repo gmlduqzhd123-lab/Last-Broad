@@ -1,7 +1,7 @@
 'use strict';
 
 // 배포할 때마다 tools/bump-version.mjs가 이 숫자와 HTML의 ?v= 값을 함께 올린다
-const VERSION = 45;
+const VERSION = 46;
 const CACHE = 'last-broad-school-v' + VERSION;
 const PREFIX = 'last-broad-school-';
 // 녹음은 파일 이름을 바꿔 갱신하므로 버전이 올라가도 다시 받지 않는다
