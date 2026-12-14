@@ -133,6 +133,8 @@ const FIELD_COPY = {
   episodeOne: ['1화', 'Ep. 1'],
   install: ['앱 설치', 'Install app'],
   installShort: ['설치', 'Install'],
+  qrLabel: ['QR 코드로 공유', 'QR code to share'],
+  predictionsLabel: ['내 예상과 재현 결과', 'My predictions and what happened'],
   backOne: ['1화로 돌아가기', 'Back to episode 1'],
   episodeNav: ['에피소드', 'Episodes'],
   title: ['두 반이 들은 안내가 달랐다', 'The Classes Heard Different Directions'],

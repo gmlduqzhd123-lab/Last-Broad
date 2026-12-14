@@ -127,7 +127,7 @@ const setFieldText = (id, key, ...values) => { fieldElement(id).textContent = fi
 const fieldDesk = fieldElement('field-notebook');
 const fieldSend = fieldElement('field-send');
 const fieldOther = fieldElement('field-other-dialog');
-const fieldMobile = window.matchMedia('(max-width: 700px)');
+const fieldMobile = window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)');
 let fieldAudio;
 let fieldAudioError = false;
 let sceneAudioPosition = 0;
@@ -189,6 +189,7 @@ function renderFieldLanguage() {
   document.documentElement.lang = fieldGame.language;
   document.title = fieldCopy('tabTitle');
   for (const label of document.querySelectorAll('[data-field-t]')) label.textContent = fieldCopy(label.dataset.fieldT);
+  for (const element of document.querySelectorAll('[data-field-label]')) element.setAttribute('aria-label', fieldCopy(element.dataset.fieldLabel));
   const language = fieldElement('field-language');
   language.textContent = english ? '한국어' : 'English';
   language.lang = english ? 'ko' : 'en';

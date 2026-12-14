@@ -1,7 +1,7 @@
 'use strict';
 
 // 배포할 때마다 tools/bump-version.mjs가 이 숫자와 HTML의 ?v= 값을 함께 올린다
-const VERSION = 45;
+const VERSION = 46;
 const CACHE = 'last-broad-school-v' + VERSION;
 const PREFIX = 'last-broad-school-';
 // 녹음은 파일 이름을 바꿔 갱신하므로 버전이 올라가도 다시 받지 않는다
@@ -14,7 +14,7 @@ const RUNTIME = ['school.css', 'school-copy.js', 'school.js', 'episode-2.css', '
 const runtimeUrls = new Set(RUNTIME.map((path) => new URL(path, self.registration.scope).href));
 const SHELL = [
   './', './index.html', './episode-2.html', ...RUNTIME,
-  './media/school-studio.webp', './media/relay-classrooms.webp', './manifest.webmanifest', './ys-install.js', './ys-qr.js', './qr.svg',
+  './media/school-studio.webp', './media/relay-classrooms.webp', './manifest.webmanifest', './ys-install.js', './ys-qr.js', './qr.svg', './qr-episode-2.svg',
   './icons/favicon-32.png', './icons/icon-192.png', './icons/apple-touch-icon.png',
 ];
 

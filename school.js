@@ -266,7 +266,7 @@ let endingRecordsReturn;
 let monitorSelection;
 let pendingInvestigation;
 const selected = new Set(game.compared ? MATCHING_RECORDINGS.filter((id) => game.known.includes(id)) : []);
-const mobileClock = window.matchMedia('(max-width: 700px)');
+const mobileClock = window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)');
 const mobileActions = $('mobile-actions');
 const otherActions = $('other-actions-dialog');
 const investigationConfirm = $('investigation-confirm');
@@ -278,7 +278,9 @@ let replacementRecording;
 const t = (key, ...args) => (SCHOOL_COPY[key]?.[game.language === 'en' ? 1 : 0] || '').replace(/\{(\d+)\}/g, (_, index) => args[index] ?? '');
 const known = (id) => game.known.includes(id);
 function learn(id) { if (!known(id)) game.known.push(id); }
+let resettingProgress = false;
 function save() {
+  if (resettingProgress) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); } catch { /* Play continues with this session’s state. */ }
 }
 function node(tag, value = '', className = '') {
@@ -2442,6 +2444,11 @@ function renderMobileControls(focused) {
     && Boolean($('opening-action').children.length || $('guided-action').children.length);
   guidedMenu.hidden = !desktopGuide;
   if (!desktopGuide) guidedMenu.open = false;
+  // 큰 화면: '다른 행동'을 장면 카드 안 대표 행동 바로 아래에 둔다
+  const guideHost = $('guided-action').children.length ? $('guided-action') : $('opening-action');
+  if (desktopGuide) { if (guideHost.nextElementSibling !== guidedMenu) guideHost.after(guidedMenu); }
+  else if (guidedMenu.parentElement !== $('choices')) $('actions-home').after(guidedMenu);
+  $('choices').dataset.guided = String(desktopGuide);
   const actionsSlot = $(mobileClock.matches && otherActions?.open ? 'other-actions-list'
     : desktopGuide ? 'guided-other-actions' : 'actions-home');
   if (actionsSlot && actions.parentElement !== actionsSlot) actionsSlot.append(actions);
@@ -2832,9 +2839,9 @@ function renderJournal() {
     source.addEventListener('click', () => {
       if (recordingSource === id) return;
       clearJournalPlayback();
-      text('journal-caption-source', 'journalCaptionTitle');
-      text('journal-caption-text', 'journalCaptionPrompt');
       renderRecordingTransport(id);
+      // 위에서 고른 녹음을 아래 자막 칸에도 바로 올려 둔다 (재생은 누를 때)
+      selectJournalRecording($('recording-full'));
     });
     const button = node('button', '', 'utility');
     button.type = 'button';
@@ -3029,6 +3036,8 @@ function openJournal() {
     const last = $('recording-pair').querySelector(selector) ?? $('journal-clues').querySelector(selector);
     if (last) selectJournalRecording(last);
   }
+  // 마지막으로 들은 녹음이 없으면, 강조된 녹음을 자막 칸에 올려 둔다
+  if (!journalTrack && $('recording-full')) selectJournalRecording($('recording-full'));
   $('journal').querySelector('.dialog-body').scrollTop = 0;
 }
 $('compare-replace-cancel').addEventListener('click', () => {
@@ -3453,6 +3462,21 @@ $('intro-sound').addEventListener('click', () => {
   if (game.sound && intro?.shot?.clip) playAudio(intro.shot.clip);
 });
 $('replay-intro').addEventListener('click', () => { $('menu').open = false; openIntro(); });
+// 교실 공용 기기: 1화·2화 진행과 결말 기록을 지우고 처음부터 (언어는 주소로 유지)
+$('menu-reset').addEventListener('click', () => {
+  $('menu').open = false;
+  stopAudio();
+  $('reset-dialog').showModal();
+});
+$('reset-cancel').addEventListener('click', () => $('reset-dialog').close());
+$('reset-confirm').addEventListener('click', () => {
+  resettingProgress = true;
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem('hallyeo-fm-field-day-v1');
+  } catch { /* 저장소를 못 쓰면 지울 기록도 없다 */ }
+  location.replace('./?lang=' + game.language);
+});
 
 function renderFirstBroadcast() {
   const first = !game.seen && openingTurn();

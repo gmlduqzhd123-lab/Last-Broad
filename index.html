@@ -17,9 +17,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=45">
-  <script defer src="./school-copy.js?v=45"></script>
-  <script defer src="./school.js?v=45"></script>
+  <link rel="stylesheet" href="./school.css?v=46">
+  <script defer src="./school-copy.js?v=46"></script>
+  <script defer src="./school.js?v=46"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -32,7 +32,7 @@
       </div>
       <div class="tools">
         <button class="utility" type="button" data-ys-install>📲 <span class="ys-wide" data-t="install">앱 설치</span><span class="ys-narrow" data-t="installShort">설치</span></button>
-        <button class="utility" type="button" data-qr aria-label="QR 코드로 접속">📱 QR</button>
+        <button class="utility" type="button" data-qr data-label="qrLabel" aria-label="QR 코드로 공유">📱 QR</button>
         <div class="play-tools" id="desktop-play-tools">
           <button class="utility" id="sound" type="button" aria-pressed="false"></button>
           <button class="utility journal-button" id="journal-open" type="button" aria-haspopup="dialog"><span data-t="journal">수첩</span><span id="journal-count" class="count"></span></button>
@@ -44,6 +44,7 @@
             <button class="utility" id="language" type="button"></button>
             <button class="utility" id="replay-intro" type="button" data-t="replayIntro">오프닝 다시 보기</button>
             <button class="utility menu-qr" type="button" data-qr data-t="menuQr">📱 QR 코드로 공유</button>
+            <button class="utility" id="menu-reset" type="button" data-t="resetProgress" aria-haspopup="dialog">처음부터 다시</button>
             <button class="utility" id="menu-ending-records" type="button" data-t="endingRecords" aria-haspopup="dialog" hidden>결말 기록</button>
             <button class="utility" id="menu-epilogue" type="button" aria-haspopup="dialog" hidden>12:41 후일담 보기</button>
           </div>
@@ -390,7 +391,7 @@
         <p id="intro-caption" role="status"></p>
       </div>
     </div>
-    <progress id="intro-progress" max="20000" value="0" aria-label="오프닝 진행"></progress>
+    <progress id="intro-progress" max="20000" value="0" data-label="introProgressLabel" aria-label="오프닝 진행"></progress>
     <div class="dialog-actions">
       <button class="utility" id="intro-sound" type="button" aria-pressed="false"></button>
       <button class="primary" id="intro-start" type="button" data-t="start">바로 시작</button>
@@ -508,6 +509,15 @@
     <div class="dialog-actions">
       <button class="utility" id="investigation-back" type="button" data-t="relayBackDecision" autofocus>두 교실 선택으로 돌아가기</button>
       <button class="primary" id="investigation-go" type="button" data-t="investigationGo">예비 문제를 포기하고 조사</button>
+    </div>
+  </dialog>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-message">
+    <div class="dialog-heading"><h2 id="reset-title" data-t="resetTitle">처음부터 다시 할까요?</h2></div>
+    <div class="dialog-body"><p id="reset-message" data-t="resetMessage">이 기기에 저장된 1화·2화 진행, 수첩, 찾은 결말 기록을 모두 지워요. 지운 기록은 되돌릴 수 없어요.</p></div>
+    <div class="dialog-actions">
+      <button class="utility" id="reset-cancel" type="button" data-t="resetCancel" autofocus>그대로 두기</button>
+      <button class="primary" id="reset-confirm" type="button" data-t="resetConfirm">기록 지우고 처음부터</button>
     </div>
   </dialog>
 
