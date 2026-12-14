@@ -278,7 +278,9 @@ let replacementRecording;
 const t = (key, ...args) => (SCHOOL_COPY[key]?.[game.language === 'en' ? 1 : 0] || '').replace(/\{(\d+)\}/g, (_, index) => args[index] ?? '');
 const known = (id) => game.known.includes(id);
 function learn(id) { if (!known(id)) game.known.push(id); }
+let resettingProgress = false;
 function save() {
+  if (resettingProgress) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); } catch { /* Play continues with this session’s state. */ }
 }
 function node(tag, value = '', className = '') {
@@ -3460,6 +3462,21 @@ $('intro-sound').addEventListener('click', () => {
   if (game.sound && intro?.shot?.clip) playAudio(intro.shot.clip);
 });
 $('replay-intro').addEventListener('click', () => { $('menu').open = false; openIntro(); });
+// 교실 공용 기기: 1화·2화 진행과 결말 기록을 지우고 처음부터 (언어는 주소로 유지)
+$('menu-reset').addEventListener('click', () => {
+  $('menu').open = false;
+  stopAudio();
+  $('reset-dialog').showModal();
+});
+$('reset-cancel').addEventListener('click', () => $('reset-dialog').close());
+$('reset-confirm').addEventListener('click', () => {
+  resettingProgress = true;
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem('hallyeo-fm-field-day-v1');
+  } catch { /* 저장소를 못 쓰면 지울 기록도 없다 */ }
+  location.replace('./?lang=' + game.language);
+});
 
 function renderFirstBroadcast() {
   const first = !game.seen && openingTurn();
