@@ -147,8 +147,16 @@ function fieldNode(tag, text = '', className = '') {
   return element;
 }
 
+let fieldResetting = false;
+let fieldSaveFailed = false;
 function saveFieldDay() {
-  try { localStorage.setItem(FIELD_SAVE_KEY, JSON.stringify(fieldGame)); } catch { /* play continues in memory */ }
+  if (fieldResetting) return;
+  try {
+    localStorage.setItem(FIELD_SAVE_KEY, JSON.stringify(fieldGame));
+    fieldSaveFailed = false;
+  } catch {
+    fieldSaveFailed = true; // play continues in memory
+  }
 }
 
 const readThisRound = (key) => fieldGame.run.read.includes(key);
@@ -1151,9 +1159,44 @@ fieldElement('field-language').addEventListener('click', () => {
   const url = new URL(location.href);
   url.searchParams.set('lang', fieldGame.language);
   history.replaceState(null, '', url);
+  const menu = fieldElement('field-menu');
+  if (menu) menu.open = false;
   saveFieldDay();
   renderFieldLanguage();
   renderFieldDay();
+});
+// 교실 공용 기기: 1화와 같은 '처음부터 다시' (두 화의 기록을 모두 지운다, 언어는 주소로 유지)
+// 배포 직후에는 브라우저에 남은 예전 HTML(메뉴 없음)과 새 스크립트가 만날 수 있어 메뉴가 없어도 멈추지 않게 한다.
+fieldElement('field-menu-reset')?.addEventListener('click', () => {
+  fieldElement('field-menu').open = false;
+  // 확인 창이 떠 있는 동안 방송이 뒤에서 넘어가지 않게 멈춘다 (닫으면 이어 들을 수 있다)
+  stopFieldAudio(true);
+  clearTimeout(holdReplyTimer);
+  fieldElement('field-reset-dialog').showModal();
+});
+fieldElement('field-reset-cancel')?.addEventListener('click', () => fieldElement('field-reset-dialog').close());
+fieldElement('field-reset-dialog')?.addEventListener('close', () => {
+  if (fieldResetting) return;
+  renderFieldDay();
+  scheduleHoldReply();
+  fieldElement('field-menu').querySelector('summary')?.focus({ preventScroll: true });
+});
+fieldElement('field-reset-confirm')?.addEventListener('click', () => {
+  fieldResetting = true;
+  try {
+    localStorage.removeItem(FIELD_SAVE_KEY);
+    localStorage.removeItem('hallyeo-fm-quiz-final-v1');
+  } catch { /* 저장소를 못 쓰면 지울 기록도 없다 */ }
+  location.replace('./episode-2.html?lang=' + fieldGame.language);
+});
+
+// 뒤로 가기로 되살아난 화면이 저장된 기록과 다르면 다시 연다 (1화의 '처음부터 다시' 뒤 이전 화면이 보이지 않게)
+// 저장소를 못 쓰는 기기에서는 화면에 있는 진행이 유일한 기록이므로 다시 열지 않는다.
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted || fieldSaveFailed) return;
+  let stored;
+  try { stored = localStorage.getItem(FIELD_SAVE_KEY); } catch { return; }
+  if (stored !== JSON.stringify(fieldGame)) location.reload();
 });
 
 const existingFieldOutcome = fieldOutcome();

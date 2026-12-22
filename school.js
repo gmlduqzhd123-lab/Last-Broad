@@ -279,9 +279,15 @@ const t = (key, ...args) => (SCHOOL_COPY[key]?.[game.language === 'en' ? 1 : 0] 
 const known = (id) => game.known.includes(id);
 function learn(id) { if (!known(id)) game.known.push(id); }
 let resettingProgress = false;
+let saveFailed = false;
 function save() {
   if (resettingProgress) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); } catch { /* Play continues with this session’s state. */ }
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(game));
+    saveFailed = false;
+  } catch {
+    saveFailed = true; // Play continues with this session’s state.
+  }
 }
 function node(tag, value = '', className = '') {
   const element = document.createElement(tag);
@@ -3469,6 +3475,8 @@ $('menu-reset').addEventListener('click', () => {
   $('reset-dialog').showModal();
 });
 $('reset-cancel').addEventListener('click', () => $('reset-dialog').close());
+// 메뉴 안 버튼은 메뉴가 닫히면 보이지 않으므로, 창을 닫으면 메뉴 버튼으로 포커스를 돌려준다
+$('reset-dialog').addEventListener('close', () => $('menu').querySelector('summary')?.focus({ preventScroll: true }));
 $('reset-confirm').addEventListener('click', () => {
   resettingProgress = true;
   try {
@@ -3570,6 +3578,15 @@ function rememberListeningPositions() {
   }
 }
 window.addEventListener('pagehide', rememberListeningPositions);
+// 뒤로 가기로 되살아난 화면이 저장된 기록과 다르면 다시 연다.
+// 공용 기기에서 2화의 '처음부터 다시'나 다른 탭이 기록을 바꾼 뒤 이전 학생의 화면이 보이지 않게 한다.
+// 저장소를 못 쓰는 기기에서는 화면에 있는 진행이 유일한 기록이므로 다시 열지 않는다.
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted || saveFailed) return;
+  let stored;
+  try { stored = localStorage.getItem(SAVE_KEY); } catch { return; }
+  if (stored !== JSON.stringify(game)) location.reload();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') rememberListeningPositions();
 });

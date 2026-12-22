@@ -1,7 +1,7 @@
 'use strict';
 
 // 배포할 때마다 tools/bump-version.mjs가 이 숫자와 HTML의 ?v= 값을 함께 올린다
-const VERSION = 47;
+const VERSION = 48;
 const CACHE = 'last-broad-school-v' + VERSION;
 const PREFIX = 'last-broad-school-';
 // 녹음은 파일 이름을 바꿔 갱신하므로 버전이 올라가도 다시 받지 않는다
@@ -9,7 +9,7 @@ const AUDIO_CACHE = 'last-broad-school-audio-1';
 // 예전 항구 게임이 쓰던 캐시 (같은 주소의 다른 앱 캐시는 건드리지 않는다)
 const LEGACY = (key) => /^last-broad-v\d+$/.test(key) || key === 'last-broad-audio-v1';
 
-const RUNTIME = ['school.css', 'school-copy.js', 'school.js', 'episode-2.css', 'episode-2-copy.js', 'episode-2.js']
+const RUNTIME = ['school.css', 'school-copy.js', 'school.js', 'screen.js', 'episode-2.css', 'episode-2-copy.js', 'episode-2.js']
   .map((file) => './' + file + '?v=' + VERSION);
 const runtimeUrls = new Set(RUNTIME.map((path) => new URL(path, self.registration.scope).href));
 const SHELL = [
