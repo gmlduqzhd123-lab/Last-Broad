@@ -754,6 +754,22 @@ button[data-recording-state] .play-symbol { color: var(--gold); }
   @keyframes reveal { from { opacity: .5; transform: translateY(4px); } }
 }
 
+/* 두 번 탭 방지: 새로 나온 행동 버튼은 0.35초 동안 눌리지 않는다.
+   휴대폰에서 같은 자리에 다음 행동이 바로 나타나 한 단계를 건너뛰는 일을 막는다. 키보드는 그대로. */
+@keyframes tap-settle { from, to { pointer-events: none; } }
+@keyframes tap-settle-again { from, to { pointer-events: none; } }
+/* 휴대폰 하단 줄로 옮겨 오거나 숨겨졌다 나타나는 진행 버튼도 같은 자리에 생기므로 함께 막는다 */
+.action, .field-action, #first-broadcast-action, #field-live-advance,
+:is(#ending-skip, #ending-resume, #backup-confirm, #save-excerpt, #excerpt-compare) { animation: tap-settle .35s; }
+#first-broadcast-scene[data-held="true"] #first-broadcast-action { animation-name: tap-settle-again; }
+
+/* 전자칠판: 큰 화면에서 전체 화면이면 화면 전체를 키운다 (screen.js가 --board-zoom을 정한다).
+   zoom은 vh 단위까지 키우므로 화면 높이에 맞춘 규칙은 같은 비율로 되돌린다. */
+html[data-board="true"] { zoom: var(--board-zoom); }
+html[data-board="true"] body { min-height: calc(100vh / var(--board-zoom)); }
+html[data-board="true"] dialog { max-height: calc(100dvh / var(--board-zoom) - 20px); }
+[data-fullscreen][aria-pressed="true"]::after { content: " ✓"; content: " ✓" / ""; }
+
 /* 엽쌤 공통: 하단 문구, 휴대폰에서 "앱 " 숨김 */
 .ys-credit { margin: 22px 0 10px; text-align: center; font-size: .78rem; color: #9fb0b2; }
 .ys-credit a { color: inherit; }

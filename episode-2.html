@@ -17,10 +17,11 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=47">
-  <link rel="stylesheet" href="./episode-2.css?v=47">
-  <script defer src="./episode-2-copy.js?v=47"></script>
-  <script defer src="./episode-2.js?v=47"></script>
+  <link rel="stylesheet" href="./school.css?v=48">
+  <link rel="stylesheet" href="./episode-2.css?v=48">
+  <script defer src="./episode-2-copy.js?v=48"></script>
+  <script defer src="./episode-2.js?v=48"></script>
+  <script defer src="./screen.js?v=48"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM 2화 · 두 반이 들은 안내가 달랐다</title>
@@ -36,7 +37,15 @@
         <button class="utility" type="button" data-ys-install>📲 <span class="ys-wide" data-field-t="install">앱 설치</span><span class="ys-narrow" data-field-t="installShort">설치</span></button>
         <button class="utility" type="button" data-qr data-field-label="qrLabel" aria-label="QR 코드로 공유">📱 QR</button>
         <a class="utility episode-link" id="field-back" href="./" data-field-t="episodeOne">1화</a>
-        <button class="utility" id="field-language" type="button" lang="en">English</button>
+        <details class="menu" id="field-menu">
+          <summary class="utility" data-field-t="menu">메뉴</summary>
+          <div class="menu-items">
+            <button class="utility" id="field-language" type="button" lang="en">English</button>
+            <button class="utility menu-qr" type="button" data-qr data-field-t="menuQr">📱 QR 코드로 공유</button>
+            <button class="utility" type="button" data-fullscreen data-field-t="fullscreen" aria-pressed="false" hidden>전체 화면</button>
+            <button class="utility" id="field-menu-reset" type="button" data-field-t="resetProgress" aria-haspopup="dialog">처음부터 다시</button>
+          </div>
+        </details>
       </nav>
     </div>
   </header>
@@ -211,6 +220,15 @@
         <button class="utility" type="button" id="field-last-hold"></button>
       </div>
     </section>
+  </dialog>
+
+  <dialog id="field-reset-dialog" aria-labelledby="field-reset-title" aria-describedby="field-reset-message">
+    <div class="dialog-heading"><h2 id="field-reset-title" data-field-t="resetTitle">처음부터 다시 할까요?</h2></div>
+    <div class="dialog-body"><p id="field-reset-message" data-field-t="resetMessage">이 기기의 이 브라우저에 저장된 1화·2화 진행, 수첩, 찾은 결말 기록을 모두 지워요. 다른 기기나 다른 브라우저의 기록은 그대로예요. 지운 기록은 되돌릴 수 없어요.</p></div>
+    <div class="dialog-actions">
+      <button class="utility" id="field-reset-cancel" type="button" data-field-t="resetCancel" autofocus>그대로 두기</button>
+      <button class="primary" id="field-reset-confirm" type="button" data-field-t="resetConfirm">기록 지우고 처음부터</button>
+    </div>
   </dialog>
 
   <dialog id="field-other-dialog" aria-labelledby="field-other-title">
