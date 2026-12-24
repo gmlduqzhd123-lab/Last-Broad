@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111a21">
-  <meta name="description" content="여수한려초 방송실. 마이크를 껐는데 정답이 먼저 나갔다. 8분을 되감아 퀴즈 결승을 바꾸는 추리 게임.">
+  <meta name="description" content="퀴즈 결승 4대4, 문제보다 정답이 먼저 방송됐다. 8분 전으로 돌아가 누가, 왜 틀었는지 찾는 추리 게임.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="한려 FM, 정답이 먼저 나갔다">
-  <meta property="og:description" content="마이크를 껐는데 정답이 먼저 나갔다. 여수한려초 방송실에서 8분을 되감아 결승을 바꿔라.">
+  <meta property="og:description" content="문제보다 정답이 먼저 방송됐다. 여수한려초 방송실에서 8분 전으로 돌아가 원인을 찾아라.">
   <meta property="og:url" content="https://gmlduqzhd123-lab.github.io/Last-Broad/">
   <meta property="og:image" content="https://gmlduqzhd123-lab.github.io/Last-Broad/og-image.jpg">
   <meta property="og:image:width" content="1200">
@@ -17,12 +17,12 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/favicon-32.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./school.css?v=48">
+  <link rel="stylesheet" href="./school.css?v=49">
   <!-- 첫 화면 교실 사진: 스크립트가 화면을 그리기 전에 미리 받기 시작한다 -->
   <link rel="preload" as="image" href="./media/relay-classrooms.webp" fetchpriority="high">
-  <script defer src="./school-copy.js?v=48"></script>
-  <script defer src="./school.js?v=48"></script>
-  <script defer src="./screen.js?v=48"></script>
+  <script defer src="./school-copy.js?v=49"></script>
+  <script defer src="./school.js?v=49"></script>
+  <script defer src="./screen.js?v=49"></script>
   <script defer src="./ys-install.js"></script>
   <script defer src="./ys-qr.js"></script>
   <title>한려 FM, 정답이 먼저 나갔다</title>
@@ -60,11 +60,11 @@
   <main class="shell first-broadcast" id="first-broadcast" aria-labelledby="first-broadcast-title" hidden>
     <section class="first-broadcast-scene" id="first-broadcast-scene">
       <div class="first-broadcast-meta">
-        <time datetime="12:40">12:40</time>
+        <time datetime="12:36">12:36</time>
         <strong id="first-broadcast-status" role="status"></strong>
       </div>
       <h1 id="first-broadcast-title" data-t="title">정답이 먼저 나갔다</h1>
-      <p class="first-broadcast-role" data-t="firstBroadcastRole">너는 5학년 방송 당번. 두 반이 문제보다 정답을 먼저 들었어.</p>
+      <p class="first-broadcast-role" data-t="firstBroadcastRole">문제가 나와야 할 12:36, 교실 스피커에서 정답이 먼저 나왔다! 너는 방송 당번. 누가, 왜 정답을 먼저 틀었을까?</p>
       <div class="first-broadcast-rooms" aria-live="polite">
         <div class="first-room first-room-blue">
           <strong id="first-blue-label" data-t="classroomBlue">파랑 교실</strong>
@@ -76,8 +76,8 @@
         </div>
       </div>
       <div class="first-broadcast-controls">
-        <p id="first-broadcast-jiu" class="first-broadcast-jiu" data-t="firstBroadcastJiu" hidden></p>
-        <button class="primary" id="first-broadcast-action" type="button" data-t="firstBroadcastPause">발표 잠깐 멈추기</button>
+        <p id="first-broadcast-jiu" class="first-broadcast-jiu" data-t="firstBroadcastRule" hidden></p>
+        <button class="primary" id="first-broadcast-action" type="button" data-t="firstBroadcastPause">사고 방송 듣기</button>
       </div>
     </section>
   </main>
@@ -103,7 +103,7 @@
       <div class="track" id="track" aria-hidden="true"></div>
       <ol class="rewind-timeline" id="rewind-timeline" data-label="rewindTimelineLabel" hidden>
         <li><time datetime="12:32">12:32</time><span data-t="rewindHere">되감은 지금</span></li>
-        <li><time datetime="12:36">12:36</time><span id="rewind-cue-label">파일 교체 마감</span></li>
+        <li><time datetime="12:36">12:36</time><span id="rewind-cue-label">정답 유출 예정</span></li>
         <li id="rewind-backup-cutoff" hidden><time datetime="12:39">12:39</time><span data-t="rewindBackupDeadline">새 문제 방송 마감</span></li>
         <li><time datetime="12:40">12:40</time><span data-t="rewindAnnouncement">처음 본 발표 · 기록</span></li>
       </ol>
@@ -122,29 +122,6 @@
       </div>
       <p id="goal-tip" role="status"></p>
     </section>
-
-    <div id="prevention-home">
-      <section class="prevention-plan" id="prevention-plan" aria-labelledby="prevention-deadline" hidden>
-        <h2 id="prevention-deadline"></h2>
-        <div class="prevention-items">
-          <div class="prevention-item">
-            <div><span data-t="preventionQueue">재생표</span> <strong id="prevention-schedule-status"></strong></div>
-            <div id="prevention-schedule-action"></div>
-          </div>
-          <div class="prevention-item">
-            <div><span data-t="preventionRehearsal">아침 연습 원본</span> <strong id="prevention-practice-status"></strong></div>
-            <div id="prevention-practice-action"></div>
-          </div>
-        </div>
-        <div class="prevention-warning" id="prevention-warning" hidden>
-          <div>
-            <p id="prevention-budget" role="status"></p>
-            <p id="prevention-backup-hint" data-t="preventionBackupHint">12:36에 지우에게 방송을 맡기고 선생님에게 예비 문제를 받아요.</p>
-          </div>
-          <button class="primary" id="prevention-backup" type="button" data-t="preventionBackup">예비 문제로 수습</button>
-        </div>
-      </section>
-    </div>
 
     <div class="play-grid">
       <section class="scene" id="scene" aria-labelledby="game-title">
@@ -168,9 +145,6 @@
               </div>
               <div class="relay-controls">
                 <div class="relay-replay" id="relay-replay-slot"></div>
-                <button class="listen relay-compare" id="relay-compare" type="button" aria-haspopup="dialog" aria-controls="journal">
-                  <span id="relay-compare-label" data-t="relayCompare">녹음 대조</span><small class="relay-compare-readiness" id="relay-compare-readiness"></small><small data-t="noCost">시간 유지</small>
-                </button>
               </div>
             </div>
             <div id="relay-incident-rooms">
@@ -193,17 +167,11 @@
               </div>
             </div>
           </section>
-          <div id="queue-files" hidden></div>
           <div class="scene-dialogue">
             <strong id="relay-speaker" hidden></strong>
             <p id="scene-line" role="status"></p>
             <p id="relay-jiu" data-t="relayJiu" hidden>지우 “새 문제는 12:39까지야. 방송은 내가 맡을게.”</p>
           </div>
-          <div id="queue-prevention"></div>
-          <details class="queue-bulletin" id="queue-bulletin" hidden>
-            <summary id="queue-bulletin-label"></summary>
-            <p id="queue-bulletin-copy"></p>
-          </details>
           <div class="handoff-controls" id="handoff-controls" hidden>
             <button class="primary" id="handoff-resume" type="button" aria-describedby="scene-line" hidden>방송 이어 듣기</button>
             <button class="utility" id="handoff-skip" type="button" data-t="handoffSkip" aria-describedby="scene-line">안내 건너뛰기</button>
@@ -216,11 +184,6 @@
           </div>
           <p id="fast-wait-summary" class="pre-broadcast-line" data-t="fastWaitSummary" role="status" hidden></p>
           <p id="pre-broadcast-line" class="pre-broadcast-line" role="status" hidden></p>
-          <div class="opening-record" id="opening-record" hidden>
-            <p id="opening-record-copy" data-t="openingRecord">미래 녹음에 내 목소리가 들린다. 12:36에 정답이 먼저 나간다.</p>
-            <div id="opening-monitor"></div>
-            <div id="opening-action"></div>
-          </div>
           <div class="guided-action" id="guided-action"></div>
         </div>
       </section>
@@ -245,11 +208,7 @@
             </button>
             <p class="monitor-caption" id="monitor-caption" role="status" tabindex="-1" hidden></p>
             <p class="monitor-origin" id="monitor-origin" hidden></p>
-            <p class="excerpt-prompt" id="excerpt-prompt" data-t="excerptPrompt" hidden></p>
-            <button class="utility excerpt" id="save-excerpt" type="button" data-t="saveExcerpt" aria-describedby="excerpt-prompt" hidden>수첩에 저장</button>
-            <button class="utility excerpt" id="excerpt-compare" type="button" data-t="excerptCompare" hidden>수첩에서 두 녹음 비교하기</button>
             <button class="utility excerpt" id="replay-incident" type="button" data-t="previewLeak" hidden>12:36 정답 유출 다시 듣기</button>
-            <button class="utility excerpt" id="incident-compare" type="button" data-t="incidentCompare" hidden>수첩에서 연습 원본과 비교</button>
           </div>
         </div>
       </section>
@@ -360,7 +319,7 @@
           <p class="ending-next" id="ending-next"></p>
           <div id="ending-routes-panel" hidden>
             <div class="end-actions" id="ending-routes"></div>
-            <p class="ending-next" data-t="endingUnlockHint">세 결말을 모두 보면 12:41 후일담이 열립니다.</p>
+            <p class="ending-next" data-t="endingUnlockHint">원인을 찾아 막으면 12:41 뒷이야기가 열려요.</p>
           </div>
           <div class="end-actions" id="ending-actions">
             <button class="primary" id="rewind" type="button" data-t="rewind">12:32로 되감기</button>
@@ -395,7 +354,7 @@
         <p id="intro-caption" role="status"></p>
       </div>
     </div>
-    <progress id="intro-progress" max="20000" value="0" data-label="introProgressLabel" aria-label="오프닝 진행"></progress>
+    <progress id="intro-progress" max="20300" value="0" data-label="introProgressLabel" aria-label="오프닝 진행"></progress>
     <div class="dialog-actions">
       <button class="utility" id="intro-sound" type="button" aria-pressed="false"></button>
       <button class="primary" id="intro-start" type="button" data-t="start">바로 시작</button>
@@ -432,7 +391,6 @@
     <div class="dialog-body">
       <section id="compare-area" class="compare" aria-labelledby="compare-title">
         <h3 id="compare-title" data-t="compareTitle" tabindex="-1">녹음 두 개를 대조하기</h3>
-        <p id="compare-prompt" data-t="comparePrompt">제목으로 들을 녹음을 골라요. ‘비교에 넣기’로 두 개를 골라요.</p>
         <div id="recording-pair" class="recording-pair" hidden>
           <div class="compare-options" id="compare-options"></div>
           <div id="recording-transport">
@@ -440,37 +398,6 @@
             <div class="recording-controls" id="recording-controls"></div>
             <button class="utility" id="recording-transcript" type="button" aria-controls="recording-tail-text" aria-expanded="false" data-t="recordingTailRead">끝부분 글로 보기</button>
             <p id="recording-tail-text" hidden></p>
-          </div>
-        </div>
-        <p id="compare-queue-note" class="compare-queue-note" data-t="compareQueueNote" hidden></p>
-        <p id="recording-missing" data-t="recordingMissing" hidden>방송실에서 아침 연습 원본을 찾으면 두 소리를 비교할 수 있어요.</p>
-        <div class="compare-result" id="compare-result" hidden>
-          <p id="compare-inference" class="compare-inference" hidden></p>
-          <p id="compare-feedback" role="status" tabindex="-1"></p>
-          <p id="compare-pair" class="compare-pair" hidden></p>
-          <div class="compare-relisten" id="compare-relisten" hidden></div>
-          <div class="relay-journal-guide" id="relay-journal-guide" hidden>
-            <p data-t="relayKeepBackup">이번 회차에는 두 교실로 돌아가 예비 문제를 진행할 수 있어요.</p>
-            <p><strong data-t="relayNextTurn">다음 회차</strong> <span id="relay-next-plan"></span></p>
-            <p class="relay-journal-mobile" data-t="relayNextMobile">휴대폰에서는 ‘다른 행동’도 확인하세요.</p>
-          </div>
-          <div class="compare-decision" id="compare-decision" hidden>
-            <button class="utility" id="journal-continue" type="button" data-t="journalContinue">이번 회차 계속</button>
-            <button class="primary" id="journal-rewind" type="button" data-t="rewind">12:32로 되감기</button>
-          </div>
-          <ul class="compare-evidence" id="compare-evidence" hidden>
-            <li data-t="compareQueueEvidence">12:36 예약 · 08:41 파일</li>
-            <li id="compare-mic-evidence"></li>
-            <li id="proof-taps-evidence" data-t="proofTapsEvidence" hidden></li>
-            <li id="proof-files-evidence" data-t="proofFilesEvidence" hidden></li>
-          </ul>
-          <p class="proof-path" id="proof-path" data-t="proofPath" hidden>08:41 연습 원본 → 12:36 재생 예약 → 전교 스피커</p>
-          <button type="button" class="primary" id="journal-swap" data-t="journalSwap" aria-describedby="proof-path" hidden>예약 교체하러 가기</button>
-          <div class="source-choice" id="source-choice" role="group" aria-labelledby="source-prompt" hidden>
-            <p id="source-prompt">이대로라면 12:36에 어느 쪽에서 정답이 나갈까요?</p>
-            <button class="utility" type="button" data-source="mic" data-t="mic" aria-pressed="false">마이크</button>
-            <button class="utility" type="button" data-source="file" data-t="queuedSource" aria-pressed="false">예약 음원</button>
-            <button type="button" class="primary" id="connect" data-t="connect">선택 확인</button>
           </div>
         </div>
       </section>
@@ -487,33 +414,11 @@
         <button class="utility" id="journal-repeat" type="button" data-t="journalRepeatSentence" aria-describedby="journal-caption-text" disabled>이 문장 다시 듣기</button>
       </div>
     </div>
-    <div class="journal-compare-actions" id="journal-compare-actions">
-      <div id="compare-replace" class="compare-replacement" hidden>
-        <p id="compare-replace-target" role="status"></p>
-        <div id="compare-replace-audio"></div>
-        <button type="button" class="utility" id="compare-replace-cancel" data-t="recordingSwapCancel">취소</button>
-        <div id="compare-replace-options" role="group" aria-labelledby="compare-replace-target"></div>
-      </div>
-      <div id="compare-selection-summary" role="status" aria-atomic="true" hidden>
-        <span id="compare-selected-count"></span>
-        <ul id="compare-selected-pair"></ul>
-      </div>
-      <button type="button" class="primary" id="compare" data-t="compare">두 녹음 대조</button>
-    </div>
   </dialog>
 
   <dialog id="other-actions-dialog" class="other-actions-dialog" aria-labelledby="other-actions-title">
     <div class="dialog-heading"><h2 id="other-actions-title" data-t="otherActions">다른 행동</h2><button class="utility" id="other-actions-close" type="button" data-t="close">닫기</button></div>
     <div class="dialog-body" id="other-actions-list"></div>
-  </dialog>
-
-  <dialog id="investigation-confirm" class="investigation-confirm" aria-labelledby="investigation-title" aria-describedby="investigation-dialog-pause investigation-message">
-    <div class="dialog-heading"><h2 id="investigation-title" data-t="investigationTitle">이번 회차에는 예비 문제를 방송할 수 없어요</h2></div>
-    <div class="dialog-body"><p class="dialog-pause" id="investigation-dialog-pause" data-t="dialogIncidentPaused" hidden>12:36 대사 일시정지</p><p id="investigation-message"></p></div>
-    <div class="dialog-actions">
-      <button class="utility" id="investigation-back" type="button" data-t="relayBackDecision" autofocus>두 교실 선택으로 돌아가기</button>
-      <button class="primary" id="investigation-go" type="button" data-t="investigationGo">예비 문제를 포기하고 조사</button>
-    </div>
   </dialog>
 
   <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-message">

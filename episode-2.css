@@ -171,10 +171,6 @@
 .field-comparison dd:first-of-type { color: var(--mint); font-size: .76rem; }
 .field-comparison [data-state="remembered"] dd:first-of-type { color: var(--gold); }
 .field-comparison [data-state="missing"] dd { color: var(--muted); }
-.field-comparison mark {
-  display: inline-block; white-space: nowrap; padding: 0 2px; border-radius: 3px;
-  background: var(--gold); color: #352417; font-weight: 800;
-}
 .field-match { margin: 0 8px 6px; color: var(--mint); font-weight: 700; font-size: .88rem; line-height: 1.35; }
 #field-compare-next { margin: 0 8px 8px; }
 #field-last-options .decision-card { display: grid; align-content: start; gap: 2px; text-align: start; }
@@ -203,9 +199,6 @@
 .field-send-evidence dt { color: var(--mint); font-size: .83rem; }
 .field-send-evidence dd { margin: 3px 0 8px; color: var(--paper); font-size: .86rem; }
 .field-send-evidence dd:last-child { margin-bottom: 0; }
-.field-send-evidence mark {
-  padding-inline: 2px; border-radius: 3px; color: #352417; background: var(--gold); font-weight: 800;
-}
 #field-send-message { color: var(--gold); font-size: .86rem; }
 #field-send-message:empty { display: none; }
 #field-predict-form { display: grid; gap: 6px; margin-top: 5px; }
@@ -295,4 +288,14 @@
   .field-send-body { gap: 6px; }
   .field-send-evidence { padding: 5px 7px; }
   .field-send-evidence dd { margin: 2px 0 5px; }
+}
+
+.field-discovery { margin-block: 8px; padding: 8px 11px; border-inline-start: 4px solid var(--gold); border-radius: 6px; background: var(--deep); font-size: .95rem; line-height: 1.45; }
+.field-discovery:lang(ko) { word-break: keep-all; }
+/* 가로로 든 휴대폰의 마지막 행동: 카드를 나란히 놓아 방금 온 답신이 가리지 않게 한다 */
+@media (max-height: 500px) and (pointer: coarse) and (min-width: 540px) {
+  #field-quick-actions:has(.decision-card) { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; width: min(720px, calc(100% - 22px)); }
+  #field-quick-actions .room-state-strip { display: none; }
+  .field-day #field-quick-actions .decision-card small { display: none; }
+  .field-day:has(#field-quick-actions .decision-card) { padding-block-end: calc(80px + env(safe-area-inset-bottom)); }
 }

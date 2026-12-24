@@ -1,5 +1,6 @@
 // 실수와 고장 상황: 두 번 탭, 망가진 저장 기록, 저장 공간 부족, 공용 기기 초기화, 메뉴, 전자칠판 전체 화면
 import { test, expect } from '@playwright/test';
+import { startEpisodeOne } from './play.js';
 
 const EP1_KEY = 'hallyeo-fm-quiz-final-v1';
 const EP2_KEY = 'hallyeo-fm-field-day-v1';
@@ -11,20 +12,12 @@ function watchErrors(page) {
   return errors;
 }
 
-async function startEpisodeOne(page) {
-  await page.goto('./');
-  await page.locator('#first-broadcast-action').click();
-  await expect(page.locator('#first-broadcast-scene')).toHaveAttribute('data-held', 'true');
-  await page.locator('#first-broadcast-action').click();
-  await expect(page.locator('#clock')).toHaveText('12:32');
-}
-
 test('1화: 행동 버튼을 빠르게 두 번 눌러도 한 단계만 진행된다', async ({ page }, testInfo) => {
   const errors = watchErrors(page);
   await startEpisodeOne(page);
-  const expected = ['12:33', '12:34', '12:35'];
-  for (const clock of expected) {
-    const button = page.locator('.action[data-primary="true"]:visible').first();
+  const expected = [['mute', '12:33'], ['schedule', '12:34'], ['hallVisit', '12:35']];
+  for (const [place, clock] of expected) {
+    const button = page.locator(`[data-action="${place}"]:visible`);
     await expect(button).toBeVisible();
     // 새 버튼이 눌릴 수 있게 된 뒤, 사람이 두 번 탭하듯 같은 자리를 0.1초 간격으로 누른다
     await button.click({ trial: true });
@@ -57,9 +50,10 @@ test('망가진 저장 기록이 있어도 두 화 모두 처음 화면으로 �
     await page.goto('./');
     await page.evaluate(([a, b, value]) => { localStorage.setItem(a, value); localStorage.setItem(b, value); }, [EP1_KEY, EP2_KEY, broken]);
     await page.reload();
-    await expect(page.locator('button.primary:visible').first(), broken).toBeVisible();
+    // 조사 화면에는 추천(primary) 버튼이 없으므로 고를 수 있는 행동이 있는지 본다
+    await expect(page.locator('#first-broadcast-action:visible, #choices .action:enabled:visible').first(), broken).toBeVisible();
     await page.goto('./episode-2.html');
-    await expect(page.locator('#field-actions .primary:visible').first(), broken).toBeVisible();
+    await expect(page.locator('[data-field-action]:enabled:visible').first(), broken).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -70,7 +64,7 @@ test('저장 공간이 가득 차도 오류 없이 계속 진행된다', async (
     Storage.prototype.setItem = () => { throw new DOMException('가득 참', 'QuotaExceededError'); };
   });
   await startEpisodeOne(page);
-  await page.locator('.action[data-primary="true"]:visible').first().click();
+  await page.locator('[data-action="mute"]:visible').click();
   await expect(page.locator('#clock')).toHaveText('12:33');
   await page.goto('./episode-2.html');
   await page.locator('#field-actions .primary:visible').first().click();
@@ -105,7 +99,7 @@ test('2화 메뉴: 처음부터 다시 하면 두 화의 기록이 지워지고,
 
 test('뒤로 가기로 되살아난 화면이 저장 기록과 다르면 다시 연다', async ({ page }) => {
   await startEpisodeOne(page);
-  await page.locator('.action[data-primary="true"]:visible').first().click();
+  await page.locator('[data-action="mute"]:visible').click();
   await expect(page.locator('#clock')).toHaveText('12:33');
   // 다른 화면에서 기록을 지운 뒤 브라우저가 이 화면을 캐시에서 그대로 되살린 상황
   await page.evaluate((key) => localStorage.removeItem(key), EP1_KEY);
@@ -152,12 +146,12 @@ test('게임 도중 화면을 돌려도 진행이 그대로이고 다음 행동�
   const errors = watchErrors(page);
   const { width, height } = page.viewportSize();
   await startEpisodeOne(page);
-  await page.locator('.action[data-primary="true"]:visible').first().click();
+  await page.locator('[data-action="mute"]:visible').click();
   await expect(page.locator('#clock')).toHaveText('12:33');
   for (const size of [{ width: height, height: width }, { width, height }]) {
     await page.setViewportSize(size);
     await expect(page.locator('#clock')).toHaveText('12:33');
-    await expect(page.locator('.action[data-primary="true"]:visible').first()).toBeInViewport();
+    await expect(page.locator('.action:visible').first()).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
   await page.goto('./episode-2.html');

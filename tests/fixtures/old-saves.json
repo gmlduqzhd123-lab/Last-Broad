@@ -1,0 +1,1486 @@
+{
+ "12:33 조사 중": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic"
+  ],
+  "unlocked": [],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "future",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 1,
+   "room": "studio",
+   "goal": "",
+   "mic": false,
+   "queued": false,
+   "leaked": false,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "micMessage",
+   "log": [
+    {
+     "minute": 1,
+     "text": "micMessage"
+    }
+   ]
+  }
+ },
+ "12:35 비교 직전": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic",
+   "schedule",
+   "finalQuestion",
+   "practice"
+  ],
+  "unlocked": [],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "future",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 3,
+   "room": "studio",
+   "goal": "",
+   "mic": false,
+   "queued": false,
+   "leaked": false,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "practiceMessage",
+   "log": [
+    {
+     "minute": 1,
+     "text": "micMessage"
+    },
+    {
+     "minute": 2,
+     "text": "scheduleMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "practiceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    }
+   ]
+  }
+ },
+ "복도에서 기다림": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "door"
+  ],
+  "unlocked": [],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "future",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 3,
+   "room": "hall",
+   "goal": "",
+   "mic": true,
+   "queued": false,
+   "leaked": false,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "hallAdvanceMessage",
+   "log": [
+    {
+     "minute": 1,
+     "text": "hallMessage"
+    },
+    {
+     "minute": 2,
+     "text": "hallAdvanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "hallAdvanceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    }
+   ]
+  }
+ },
+ "정답이 나간 직후": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic"
+  ],
+  "unlocked": [],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "rewound",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 4,
+   "room": "studio",
+   "goal": "",
+   "mic": true,
+   "queued": false,
+   "leaked": true,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "incidentScene",
+   "log": [
+    {
+     "minute": 1,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 4,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logLeakOn"
+    }
+   ]
+  }
+ },
+ "복도에서 정답이 나감": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "door",
+   "mic"
+  ],
+  "unlocked": [],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "rewound",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 4,
+   "room": "hall",
+   "goal": "",
+   "mic": true,
+   "queued": false,
+   "leaked": true,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "incidentHall",
+   "log": [
+    {
+     "minute": 1,
+     "text": "hallMessage"
+    },
+    {
+     "minute": 2,
+     "text": "hallAdvanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "hallAdvanceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 4,
+     "text": "hallAdvanceMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logLeakOn"
+    }
+   ]
+  }
+ },
+ "예비 문제 받으러 가는 중": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic"
+  ],
+  "unlocked": [],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "rewound",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 5,
+   "room": "hall",
+   "goal": "",
+   "mic": false,
+   "queued": false,
+   "leaked": true,
+   "leakMicOff": false,
+   "assigned": true,
+   "handoffPending": true,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "handoffMessage",
+   "log": [
+    {
+     "minute": 1,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 4,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logLeakOn"
+    },
+    {
+     "minute": 5,
+     "text": "handoffMessage"
+    }
+   ]
+  }
+ },
+ "봉투를 들고 방송실로 가는 중": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic"
+  ],
+  "unlocked": [],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "rewound",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 6,
+   "room": "hall",
+   "goal": "",
+   "mic": false,
+   "queued": false,
+   "leaked": true,
+   "leakMicOff": false,
+   "assigned": true,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": true,
+   "returned": false,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "getMessage",
+   "log": [
+    {
+     "minute": 1,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 4,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logLeakOn"
+    },
+    {
+     "minute": 5,
+     "text": "handoffMessage"
+    },
+    {
+     "minute": 5,
+     "text": "handoffStandbyScene"
+    },
+    {
+     "minute": 6,
+     "text": "getMessage"
+    }
+   ]
+  }
+ },
+ "12:36 교체 완료": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic",
+   "schedule",
+   "finalQuestion",
+   "practice",
+   "proof"
+  ],
+  "unlocked": [],
+  "compared": true,
+  "proofMicOff": true,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "future",
+  "journalPositions": {},
+  "journalLastClip": "leak",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 4,
+   "room": "studio",
+   "goal": "",
+   "mic": false,
+   "queued": true,
+   "leaked": false,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": true,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": true,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "cueClean",
+   "log": [
+    {
+     "minute": 1,
+     "text": "micMessage"
+    },
+    {
+     "minute": 2,
+     "text": "scheduleMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "practiceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 3,
+     "text": "logProof"
+    },
+    {
+     "minute": 3,
+     "text": "logBriefed"
+    },
+    {
+     "minute": 4,
+     "text": "swapMessage"
+    }
+   ]
+  }
+ },
+ "채점 중": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic",
+   "schedule",
+   "finalQuestion",
+   "practice",
+   "proof"
+  ],
+  "unlocked": [],
+  "compared": true,
+  "proofMicOff": true,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "future",
+  "journalPositions": {},
+  "journalLastClip": "leak",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 5,
+   "room": "studio",
+   "goal": "",
+   "mic": false,
+   "queued": true,
+   "leaked": false,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": true,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": true,
+   "classroomAnswersReady": true,
+   "answersClosed": true,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "closeAnswersMessage",
+   "log": [
+    {
+     "minute": 1,
+     "text": "micMessage"
+    },
+    {
+     "minute": 2,
+     "text": "scheduleMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "practiceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 3,
+     "text": "logProof"
+    },
+    {
+     "minute": 3,
+     "text": "logBriefed"
+    },
+    {
+     "minute": 4,
+     "text": "swapMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logQuestionStarted"
+    },
+    {
+     "minute": 4,
+     "text": "logClean"
+    },
+    {
+     "minute": 5,
+     "text": "closeAnswersMessage"
+    }
+   ]
+  }
+ },
+ "발표 직전": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic",
+   "schedule",
+   "finalQuestion",
+   "practice",
+   "proof"
+  ],
+  "unlocked": [],
+  "compared": true,
+  "proofMicOff": true,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "future",
+  "journalPositions": {},
+  "journalLastClip": "leak",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 7,
+   "room": "studio",
+   "goal": "",
+   "mic": false,
+   "queued": true,
+   "leaked": false,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": true,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": true,
+   "classroomAnswersReady": true,
+   "answersClosed": true,
+   "checked": true,
+   "gradeHint": false,
+   "announcementReady": true,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "announcementCheckMessage",
+   "log": [
+    {
+     "minute": 1,
+     "text": "micMessage"
+    },
+    {
+     "minute": 2,
+     "text": "scheduleMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "practiceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 3,
+     "text": "logProof"
+    },
+    {
+     "minute": 3,
+     "text": "logBriefed"
+    },
+    {
+     "minute": 4,
+     "text": "swapMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logQuestionStarted"
+    },
+    {
+     "minute": 4,
+     "text": "logClean"
+    },
+    {
+     "minute": 5,
+     "text": "closeAnswersMessage"
+    },
+    {
+     "minute": 6,
+     "text": "checkAnswersMessage"
+    },
+    {
+     "minute": 7,
+     "text": "announcementCheckMessage"
+    }
+   ]
+  }
+ },
+ "원인을 막은 결말": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic",
+   "schedule",
+   "finalQuestion",
+   "practice",
+   "proof"
+  ],
+  "unlocked": [
+   "clean"
+  ],
+  "compared": true,
+  "proofMicOff": true,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "future",
+  "journalPositions": {},
+  "journalLastClip": "leak",
+  "endingRecords": {
+   "clean": {
+    "loop": 1,
+    "minute": 8,
+    "briefed": true,
+    "decision": ""
+   }
+  },
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 8,
+   "room": "studio",
+   "goal": "",
+   "mic": false,
+   "queued": true,
+   "leaked": false,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": true,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": true,
+   "classroomAnswersReady": true,
+   "answersClosed": true,
+   "checked": true,
+   "gradeHint": false,
+   "announcementReady": true,
+   "outcome": "clean",
+   "endingCheckpoint": {
+    "beat": "announce",
+    "minute": 8,
+    "announcementSeconds": 0
+   },
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "",
+   "log": [
+    {
+     "minute": 1,
+     "text": "micMessage"
+    },
+    {
+     "minute": 2,
+     "text": "scheduleMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "practiceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 3,
+     "text": "logProof"
+    },
+    {
+     "minute": 3,
+     "text": "logBriefed"
+    },
+    {
+     "minute": 4,
+     "text": "swapMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logQuestionStarted"
+    },
+    {
+     "minute": 4,
+     "text": "logClean"
+    },
+    {
+     "minute": 5,
+     "text": "closeAnswersMessage"
+    },
+    {
+     "minute": 6,
+     "text": "checkAnswersMessage"
+    },
+    {
+     "minute": 7,
+     "text": "announcementCheckMessage"
+    },
+    {
+     "minute": 8,
+     "text": "endCleanTitle"
+    }
+   ]
+  }
+ },
+ "예비 문제 방송 중": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic"
+  ],
+  "unlocked": [],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "rewound",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 8,
+   "room": "studio",
+   "goal": "",
+   "mic": false,
+   "queued": false,
+   "leaked": true,
+   "leakMicOff": false,
+   "assigned": true,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": true,
+   "returned": true,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "backup",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": true,
+   "backupQuestionDelivered": false,
+   "message": "",
+   "log": [
+    {
+     "minute": 1,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 4,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logLeakOn"
+    },
+    {
+     "minute": 5,
+     "text": "handoffMessage"
+    },
+    {
+     "minute": 5,
+     "text": "handoffStandbyScene"
+    },
+    {
+     "minute": 6,
+     "text": "getMessage"
+    },
+    {
+     "minute": 7,
+     "text": "returnMessage"
+    }
+   ]
+  }
+ },
+ "예비 문제 채점": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic"
+  ],
+  "unlocked": [],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "rewound",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 8,
+   "room": "studio",
+   "goal": "",
+   "mic": false,
+   "queued": false,
+   "leaked": true,
+   "leakMicOff": false,
+   "assigned": true,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": true,
+   "returned": true,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": true,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "backup",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": true,
+   "backupQuestionDelivered": true,
+   "message": "",
+   "log": [
+    {
+     "minute": 1,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 4,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logLeakOn"
+    },
+    {
+     "minute": 5,
+     "text": "handoffMessage"
+    },
+    {
+     "minute": 5,
+     "text": "handoffStandbyScene"
+    },
+    {
+     "minute": 6,
+     "text": "getMessage"
+    },
+    {
+     "minute": 7,
+     "text": "returnMessage"
+    },
+    {
+     "minute": 7,
+     "text": "logBackup"
+    },
+    {
+     "minute": 7,
+     "text": "backupClip"
+    },
+    {
+     "minute": 7,
+     "text": "logBackupFirstAnswer"
+    },
+    {
+     "minute": 8,
+     "text": "logBackupBothAnswers"
+    }
+   ]
+  }
+ },
+ "보류 결말": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic"
+  ],
+  "unlocked": [
+   "held"
+  ],
+  "compared": false,
+  "proofMicOff": false,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "rewound",
+  "journalPositions": {},
+  "journalLastClip": "",
+  "endingRecords": {
+   "held": {
+    "loop": 1,
+    "minute": 5,
+    "briefed": false,
+    "decision": "endHeldByChoice"
+   }
+  },
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 8,
+   "room": "studio",
+   "goal": "",
+   "mic": true,
+   "queued": false,
+   "leaked": true,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": false,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": false,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "held",
+   "endingCheckpoint": {
+    "beat": "notice",
+    "minute": 5
+   },
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "",
+   "log": [
+    {
+     "minute": 1,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 4,
+     "text": "advanceMessage"
+    },
+    {
+     "minute": 4,
+     "text": "logLeakOn"
+    },
+    {
+     "minute": 8,
+     "text": "endHeldTitle"
+    }
+   ]
+  }
+ },
+ "12:35에 미리 교체": {
+  "version": 2,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic",
+   "schedule",
+   "finalQuestion",
+   "practice",
+   "proof"
+  ],
+  "unlocked": [],
+  "compared": true,
+  "proofMicOff": true,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "future",
+  "journalPositions": {},
+  "journalLastClip": "leak",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 3,
+   "room": "studio",
+   "goal": "",
+   "mic": false,
+   "queued": true,
+   "leaked": false,
+   "leakMicOff": false,
+   "assigned": false,
+   "handoffPending": false,
+   "handoffCheckpoint": null,
+   "backup": false,
+   "returned": false,
+   "briefed": true,
+   "previewChecked": false,
+   "classroomsReady": false,
+   "swapBriefPending": true,
+   "questionDelivered": false,
+   "classroomAnswersReady": false,
+   "answersClosed": false,
+   "checked": false,
+   "gradeHint": false,
+   "announcementReady": false,
+   "outcome": "",
+   "endingCheckpoint": null,
+   "incidentCheckpoint": null,
+   "incidentPreviousCheckpoint": null,
+   "incidentManualCheckpoint": null,
+   "archiveCheckpoint": null,
+   "backupGradePending": false,
+   "backupQuestionDelivered": false,
+   "message": "cueClean",
+   "log": [
+    {
+     "minute": 1,
+     "text": "micMessage"
+    },
+    {
+     "minute": 2,
+     "text": "scheduleMessage"
+    },
+    {
+     "minute": 2,
+     "text": "teacherPreparesEnvelope"
+    },
+    {
+     "minute": 3,
+     "text": "practiceMessage"
+    },
+    {
+     "minute": 3,
+     "text": "classroomReadySignal"
+    },
+    {
+     "minute": 3,
+     "text": "logProof"
+    },
+    {
+     "minute": 3,
+     "text": "logBriefed"
+    },
+    {
+     "minute": 4,
+     "text": "swapMessage"
+    }
+   ]
+  }
+ },
+ "맨 처음 판(12:37 채점 끝)": {
+  "version": 1,
+  "loop": 1,
+  "known": [
+   "future",
+   "leak",
+   "mic",
+   "schedule",
+   "finalQuestion",
+   "practice",
+   "proof"
+  ],
+  "unlocked": [],
+  "compared": true,
+  "proofMicOff": true,
+  "seen": true,
+  "firstBroadcastHeld": false,
+  "epilogueSeen": false,
+  "language": "ko",
+  "sound": false,
+  "previous": null,
+  "leakOrigin": "future",
+  "journalPositions": {},
+  "journalLastClip": "leak",
+  "endingRecords": {},
+  "epilogueProgress": "record",
+  "run": {
+   "elapsed": 5,
+   "room": "studio",
+   "mic": false,
+   "queued": true,
+   "leaked": false,
+   "assigned": false,
+   "backup": false,
+   "returned": false,
+   "checked": true,
+   "outcome": "",
+   "message": "",
+   "log": []
+  }
+ }
+}

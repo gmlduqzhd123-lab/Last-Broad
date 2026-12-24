@@ -1,7 +1,7 @@
 'use strict';
 
 // 배포할 때마다 tools/bump-version.mjs가 이 숫자와 HTML의 ?v= 값을 함께 올린다
-const VERSION = 48;
+const VERSION = 49;
 const CACHE = 'last-broad-school-v' + VERSION;
 const PREFIX = 'last-broad-school-';
 // 녹음은 파일 이름을 바꿔 갱신하므로 버전이 올라가도 다시 받지 않는다
@@ -21,7 +21,7 @@ const SHELL = [
 // 에피소드에 처음 들어갈 때 그 에피소드 녹음만 미리 받는다 (첫 방문 데이터 절약)
 const EPISODE_AUDIO = {
   school: [
-    'future-review', 'opening-question', 'answer', 'door', 'question', 'answer-tail', 'practice-tail', 'question-tail', 'door-tail',
+    'future-review', 'answer', 'door', 'question', 'answer-tail', 'practice-tail', 'question-tail', 'door-tail',
     'hold-reason', 'backup', 'clean', 'student', 'deadline-v6', 'handoff-live', 'handoff-live-known', 'hold-reason-known',
     'backup-restart', 'backup-restart-known', 'close-clean', 'hold-answer', 'close-backup', 'winner-live', 'hold-student',
     'winner-backup', 'practice', 'clean-reactions', 'backup-reactions', 'swap-brief', 'ready-yellow', 'ready-blue',
