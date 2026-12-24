@@ -26,18 +26,13 @@ const FIELD_PREDICTED_PLACES = { ...FIELD_VENUES, wait: 'predictWait' };
 const FIELD_ORIGINAL_PLACES = { blue: 'yard', yellow: 'gym' };
 const FIELD_SOURCES = ['guess', ...Object.keys(FIELD_NOTES), 'official'];
 const FIELD_REPLIES = {
-  wrongPlace: { story: 'replyWrongPlace', prompt: 'checkWrongPlace', clip: 'field-wrong-place',
-    speaker: 'blue', risk: 'lastWrongPlaceRisk' },
-  missingBoard: { story: 'replyMissingBoard', prompt: 'checkMissingBoard', clip: 'field-missing-board',
-    speaker: 'yellow', risk: 'lastMissingBoardRisk' },
-  missingNotice: { story: 'replyMissingNotice', prompt: 'checkMissingNotice', clip: 'field-missing-notice',
-    speaker: 'blue', risk: 'lastMissingNoticeRisk' },
-  oldCall: { story: 'replyOldCall', prompt: 'checkOldCall', clip: 'field-old-call',
-    speaker: 'blue', risk: 'lastUnconfirmedRisk' },
-  tentativeCall: { story: 'replyTentativeCall', prompt: 'checkTentativeCall', clip: 'field-tentative-call',
-    speaker: 'yellow', risk: 'lastUnconfirmedRisk' },
+  wrongPlace: { story: 'replyWrongPlace', clip: 'field-wrong-place', speaker: 'blue' },
+  missingBoard: { story: 'replyMissingBoard', clip: 'field-missing-board', speaker: 'yellow' },
+  missingNotice: { story: 'replyMissingNotice', clip: 'field-missing-notice', speaker: 'blue' },
+  oldCall: { story: 'replyOldCall', clip: 'field-old-call', speaker: 'blue' },
+  tentativeCall: { story: 'replyTentativeCall', clip: 'field-tentative-call', speaker: 'yellow' },
 };
-const FIELD_TIPS = ['tryBoard', 'tryNotice', 'tryMatch', 'tryHold', 'tryExplore', 'tryVenue', 'tryIncludeProof'];
+const FIELD_TIPS = ['tryBoard', 'tryNotice', 'tryMatch', 'trySend', 'tryHold', 'tryExplore', 'tryVenue', 'tryIncludeProof'];
 const FIELD_LAST_CLUES = { blue: 'lastReadBlue', yellow: 'lastReadYellow', board: 'lastReadBoard', notice: 'lastReadNotice' };
 const FIELD_GOALS = {
   unified: { label: 'rewindTogether', question: 'goalTogether', first: 'goalBoardFirst' },
@@ -98,7 +93,7 @@ function loadFieldDay() {
       ? run.earlierBroadcasts.slice(-LAST_TURN).map((call) => normalizeTransmission(call, transmission.minute)).filter(Boolean) : [];
     fresh.run = {
       elapsed: run.elapsed,
-      goal: run.elapsed < FIELD_LIMIT && fresh.endings.length === 2 && Object.hasOwn(FIELD_GOALS, run.goal)
+      goal: (run.elapsed < FIELD_LIMIT || briefing) && fresh.endings.length === 2 && Object.hasOwn(FIELD_GOALS, run.goal)
         && !fresh.endings.includes(run.goal) ? run.goal : '',
       read,
       predictions: Object.fromEntries(Object.keys(FIELD_ORIGINAL_PLACES).flatMap((room) => {
@@ -126,8 +121,20 @@ const fieldCopy = (key, ...values) => (FIELD_COPY[key]?.[fieldGame.language === 
 const setFieldText = (id, key, ...values) => { fieldElement(id).textContent = fieldCopy(key, ...values); };
 const fieldDesk = fieldElement('field-notebook');
 const fieldSend = fieldElement('field-send');
+// 예전에 저장된 화면(HTML)에도 자리가 생기도록 스크립트에서 만든다
+const fieldDiscovery = document.createElement('p');
+fieldDiscovery.id = 'field-discovery';
+fieldDiscovery.className = 'field-discovery';
+fieldDiscovery.setAttribute('role', 'status');
+fieldElement('field-actions-title').tabIndex = -1;
+fieldElement('field-story').closest('.field-story').after(fieldDiscovery);
+const fieldCause = document.createElement('p');
+fieldCause.id = 'field-result-cause';
+fieldCause.className = 'field-discovery';
+fieldElement('field-result-story').after(fieldCause);
 const fieldOther = fieldElement('field-other-dialog');
 const fieldMobile = window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)');
+const fieldLandscape = window.matchMedia('(max-height: 500px) and (pointer: coarse)');
 let fieldAudio;
 let fieldAudioError = false;
 let sceneAudioPosition = 0;
@@ -185,10 +192,8 @@ function fieldReply(venue, source) {
   if (source === 'official') return venue === 'gym' ? null : FIELD_REPLIES.wrongPlace;
   if (source === 'notice') return FIELD_REPLIES.missingBoard;
   if (source === 'board') return FIELD_REPLIES.missingNotice;
-  if (source === 'blue') return venue === 'yard' ? FIELD_REPLIES.oldCall
-    : { ...FIELD_REPLIES.oldCall, prompt: 'checkBlueMismatch' };
-  if (source === 'yellow') return venue === 'gym' ? FIELD_REPLIES.tentativeCall
-    : { ...FIELD_REPLIES.tentativeCall, prompt: 'checkYellowMismatch' };
+  if (source === 'blue') return FIELD_REPLIES.oldCall;
+  if (source === 'yellow') return FIELD_REPLIES.tentativeCall;
   return venue === 'yard' ? FIELD_REPLIES.oldCall : FIELD_REPLIES.tentativeCall;
 }
 
@@ -357,6 +362,8 @@ function renderFieldRooms() {
       : fieldTime(minute) + ' · ' + fieldCopy(label);
   }
   setFieldText('field-story', scene.story, ...(scene.values ?? []));
+  fieldDiscovery.hidden = Boolean(outcome || briefing) || !['blue', 'rooms'].includes(run.last);
+  if (!fieldDiscovery.hidden) setFieldText(fieldDiscovery.id, 'blueDiscovery');
 }
 
 function fieldExperiment() {
@@ -368,7 +375,7 @@ function fieldExperiment() {
   if (outcome === 'unified') return fieldGame.endings.includes('held') ? 'tryExplore' : 'tryHold';
   if (!readThisRound('board')) return 'tryBoard';
   if (!readThisRound('notice')) return 'tryNotice';
-  return 'tryMatch';
+  return call ? 'tryMatch' : 'trySend';
 }
 
 function fieldEndingStory(outcome) {
@@ -419,6 +426,8 @@ function renderFieldResult() {
   setFieldText('field-result-title', FIELD_RESULTS[outcome].title);
   setFieldText('field-result-story', fieldEndingStory(outcome));
   setFieldText('field-cleared', 'cleared', fieldGame.endings.length);
+  fieldCause.hidden = outcome !== 'unified';
+  if (!fieldCause.hidden) setFieldText(fieldCause.id, readThisRound('blue') ? 'resultCauseKnown' : 'resultCause');
   renderFieldBroadcastReview(transmission);
   const choice = run.hold && outcome !== 'unified' ? transmission ? 'resultSentHeld' : 'resultWaited'
     : transmission ? 'resultSent' : 'resultNoCall';
@@ -508,6 +517,27 @@ function advanceFieldBriefing() {
   displayFieldTurn();
 }
 
+// 화면 위에 붙어 있는 시계에 가리지 않게 보여 준다
+function revealFieldPanel(panel, last = panel) {
+  const clock = document.querySelector('.field-clock').getBoundingClientRect().height + 8;
+  const docks = [...document.querySelectorAll('.field-action-dock')]
+    .filter((dock) => dock.getClientRects().length && getComputedStyle(dock).position === 'fixed');
+  const limit = Math.min(innerHeight, ...docks.map((dock) => dock.getBoundingClientRect().top)) - 6;
+  const { top } = panel.getBoundingClientRect();
+  const { bottom } = last.getBoundingClientRect();
+  if (top >= clock && bottom <= limit) return;
+  // 큰 화면에서는 옆 칸의 버튼이 함께 보이도록 필요한 만큼만 내린다
+  window.scrollBy(0, fieldMobile.matches || top < clock ? top - clock : Math.min(top - clock, bottom - limit));
+}
+
+// 스스로 고르는 때에는 특정 버튼이 아니라 ‘지금 할 행동’ 제목으로 보낸다
+function focusFieldAction() {
+  const next = document.querySelector('#field-quick-actions .primary, #field-action-list .primary, #field-predict-form:not([hidden]) input')
+    ?? fieldElement('field-actions-title');
+  next.focus({ preventScroll: true });
+  return next;
+}
+
 function displayFieldTurn() {
   const run = fieldGame.run;
   const outcome = fieldOutcome();
@@ -518,11 +548,16 @@ function displayFieldTurn() {
   if (outcome) {
     fieldElement('field-result-title').focus({ preventScroll: true });
     fieldElement('field-result').scrollIntoView({ block: 'nearest' });
+    revealFieldPanel(fieldElement('field-result-title'));
   } else {
-    const next = currentFieldBriefing() ? fieldElement(canCheckReportsFromReply() ? 'field-live-check' : 'field-live-advance')
-      : document.querySelector('#field-quick-actions .primary, #field-action-list .primary, #field-predict-form:not([hidden]) input');
-    next?.focus({ preventScroll: true });
-    if (next && next.getBoundingClientRect().bottom > innerHeight) next.scrollIntoView({ block: 'end' });
+    const live = currentFieldBriefing() ? fieldElement(canCheckReportsFromReply() ? 'field-live-check' : 'field-live-advance') : null;
+    live?.focus({ preventScroll: true });
+    const next = live ?? focusFieldAction();
+    if (next.matches('button, input') && next.getBoundingClientRect().bottom > innerHeight) next.scrollIntoView({ block: 'end' });
+    // 방금 알아낸 내용을 먼저 읽을 수 있게 한다
+    const story = fieldElement('field-story').closest('.field-story');
+    if (!fieldDiscovery.hidden) revealFieldPanel(story, fieldDiscovery);
+    else if (fieldMobile.matches) revealFieldPanel(story);
   }
   if (fieldGame.sound) playFieldAudio();
 }
@@ -541,7 +576,7 @@ function fieldDecision(id) {
   if (run.elapsed !== LAST_TURN || isFieldReconstruction()) return null;
   if (id === 'send') return hasFieldProof()
     ? { title: 'decisionSend', effect: 'decisionSendEffect', pinned: true }
-    : { title: 'decisionGuess', effect: run.hold ? 'decisionHoldEffect' : 'decisionGuessEffect', pinned: true };
+    : { title: 'decisionGuess', effect: 'decisionGuessEffect', pinned: true };
   if (id === 'hold') return { title: 'decisionHold', effect: 'decisionHoldEffect', pinned: true };
   if (id === 'finish' && confirmedBroadcast()) return { effect: 'decisionTogetherEffect', pinned: true };
   if (id === 'finish' && run.hold) return { title: 'lastKeepHold', effect: 'decisionHoldEffect', pinned: true };
@@ -616,7 +651,7 @@ function fieldRewindAction(choices) {
   if (first && previous === 'tryHold') return 'hold';
   if (previous === 'tryHold' && run.last === 'hold') return 'finish';
   if (first && previous === 'tryExplore') return 'blue';
-  const matching = previous === 'tryMatch' || previous === 'tryVenue' || previous === 'tryIncludeProof';
+  const matching = previous === 'tryMatch' || previous === 'trySend' || previous === 'tryVenue' || previous === 'tryIncludeProof';
   if (first && (matching || previous === 'tryBoard')) return 'board';
   const waitingForNotice = (readThisRound('board') && (fieldGame.loop > 1 || confirmedOriginalDirections() === 2))
     || (first && previous === 'tryNotice');
@@ -648,6 +683,10 @@ function renderFieldDecisionRooms() {
   }
 }
 
+// 살펴볼 곳을 스스로 고르는 때. 어느 버튼이 먼저인지 색으로 알려 주지 않는다
+const choosingFreely = (choices) => !firstFieldChoice() && !isFieldReconstruction() && !confirmedBroadcast()
+  && !fieldGame.run.goal && fieldGame.run.elapsed < LAST_TURN && choices.length > 1;
+
 function renderFieldActions() {
   const predict = fieldElement('field-predict-form');
   predict.hidden = !canPredictDeparture();
@@ -677,9 +716,10 @@ function renderFieldActions() {
   }
   if (isFieldReconstruction()) setFieldText('field-phase', primary === 'blue' ? 'goalBlueFirst'
     : primary === 'yellow' ? 'goalYellowNext' : 'goalViewOriginal');
-  const order = primary ? [choices.find((choice) => choice.id === primary), ...choices.filter((choice) => choice.id !== primary)] : [];
+  const free = choosingFreely(choices);
+  const order = free ? choices : primary ? [choices.find((choice) => choice.id === primary), ...choices.filter((choice) => choice.id !== primary)] : [];
   const buttons = order.map((choice) => {
-    const button = fieldNode('button', '', 'field-action ' + (choice.id === primary ? 'primary' : 'utility'));
+    const button = fieldNode('button', '', 'field-action ' + (choice.id === primary && !free ? 'primary' : 'utility'));
     button.type = 'button';
     button.dataset.fieldAction = choice.id;
     const decision = fieldDecision(choice.id);
@@ -714,10 +754,23 @@ function renderFieldActions() {
       quick.append(more);
     }
     quick.hidden = false;
-  } else if (primary && fieldMobile.matches && (earlyFieldScene() || (fieldGame.loop > 1 && run.elapsed === 0))) {
+  } else if (primary && !free && fieldMobile.matches && (earlyFieldScene() || (fieldGame.loop > 1 && run.elapsed === 0))) {
     const alternative = earlyFieldScene()
       ? buttons.find((button) => button.dataset.fieldAction === (firstFieldChoice() ? 'rooms' : 'hold')) : null;
-    quick.replaceChildren(...[alternative, buttons[0]].filter(Boolean));
+    const lead = buttons.find((button) => button.dataset.fieldAction === primary);
+    quick.replaceChildren(...[...new Set([alternative, lead])].filter(Boolean));
+    quick.hidden = false;
+  }
+  if (free && fieldLandscape.matches) {
+    // 가로로 든 휴대폰에서는 이야기와 버튼이 한 화면에 들어오지 않아 버튼 있는 곳으로 데려다준다
+    const go = fieldNode('button', fieldCopy('goToActions'), 'utility');
+    go.type = 'button';
+    go.id = 'field-go-actions';
+    go.addEventListener('click', () => {
+      focusFieldAction();
+      revealFieldPanel(fieldElement('field-actions'));
+    });
+    quick.replaceChildren(go);
     quick.hidden = false;
   }
   const pageButtons = useOtherDialog ? lastChoices : [...lastChoices, ...alternatives];
@@ -729,7 +782,7 @@ function renderFieldActions() {
     fieldElement('field-predict-go').disabled = !hasPredictedBoth();
   }
   renderFieldDecisionRooms();
-  if (buttons.length) return { id: primary, title: buttons[0].querySelector('strong').textContent };
+  if (buttons.length) return { id: primary, title: free ? '' : buttons.find((button) => button.dataset.fieldAction === primary)?.querySelector('strong').textContent };
 }
 
 function renderFieldGuide(early, reconstruction, action) {
@@ -859,14 +912,6 @@ function playNotebookVoice() {
   renderNotebookVoice();
 }
 
-function fieldEvidenceDescription(evidence, highlight) {
-  const description = fieldNode('dd', evidence);
-  const plan = fieldCopy('comparePlanB');
-  const match = highlight ? evidence.indexOf(plan) : -1;
-  if (match !== -1) description.replaceChildren(evidence.slice(0, match), fieldNode('mark', plan), evidence.slice(match + plan.length));
-  return description;
-}
-
 function renderFieldComparison() {
   const run = fieldGame.run;
   const question = notebookQuestion();
@@ -889,11 +934,11 @@ function renderFieldComparison() {
     const evidence = fieldCopy(known ? FIELD_NOTES[key].evidence : board ? 'compareBoardWhere' : 'compareNoticeWhere');
     card.append(fieldNode('dt', fieldCopy(board ? 'compareBoard' : 'compareNotice')),
       fieldNode('dd', fieldCopy(current ? 'thisRound' : known ? 'previousRound' : 'compareMissing')),
-      fieldEvidenceDescription(evidence, known));
+      fieldNode('dd', evidence));
     return card;
   });
   fieldElement('field-comparison-docs').replaceChildren(...cards);
-  fieldElement('field-match').hidden = !hasFieldProof();
+  fieldElement('field-match').hidden = !hasFieldProof() || Boolean(confirmedBroadcast()) || fieldFinished();
   const next = fieldElement('field-compare-next');
   const unchecked = docs.filter((key) => !readThisRound(key));
   const missing = unchecked[0];
@@ -974,20 +1019,18 @@ function updateFieldSend() {
   const venue = fieldSend.querySelector('[name="field-venue"]:checked')?.value;
   setFieldText('field-send-go', venue ? 'sendVenueGo' : 'sendGo', fieldCopy(FIELD_VENUES[venue]));
   fieldElement('field-send-go').disabled = !source || !venue;
-  const reply = fieldReply(venue, source);
+  // 맞고 틀림은 방송한 뒤 두 반의 대답으로 알게 된다. 보내기 전에는 고른 근거의 내용만 보여 준다
   const lastTurn = fieldGame.run.elapsed === LAST_TURN;
   fieldElement('field-send-risk').hidden = !lastTurn;
-  setFieldText('field-send-risk', reply ? 'sendLastRisk' : 'sendLastAction', fieldCopy(reply?.risk));
-  const prompt = reply?.prompt || (source === 'official' ? (venue === 'gym' ? 'checkConfirmed' : '')
-    : hasFieldProof() ? 'sendVerify' : fieldGame.run.elapsed < NOTICE_TURN ? 'noProofYet' : '');
-  setFieldText('field-send-message', lastTurn && reply ? '' : prompt);
+  setFieldText('field-send-risk', lastTurn ? 'sendLastAction' : '');
+  setFieldText('field-send-message', fieldGame.run.elapsed < NOTICE_TURN ? 'noProofYet' : '');
   const evidence = fieldSentEvidence(source);
   const list = fieldElement('field-send-evidence');
   list.hidden = !evidence.length;
   list.replaceChildren(...evidence.flatMap((key) => {
     const note = FIELD_NOTES[key];
     const label = key === 'board' ? 'compareBoard' : key === 'notice' ? 'compareNotice' : note.title;
-    return [fieldNode('dt', fieldCopy(label)), fieldEvidenceDescription(fieldCopy(note.evidence ?? note.note), source === 'official')];
+    return [fieldNode('dt', fieldCopy(label)), fieldNode('dd', fieldCopy(note.evidence ?? note.note))];
   }));
 }
 
@@ -998,13 +1041,12 @@ function openFieldSend(notebookView = null) {
   fieldElement('field-send-form').reset();
   fieldSend.returnValue = '';
   fieldElement('field-send-deadline').hidden = fieldGame.run.elapsed !== LAST_TURN;
-  setFieldText('field-send-help', hasFieldProof() ? 'sendWithProof' : 'sendHelp');
+  setFieldText('field-send-help', 'sendHelp');
   setFieldText('field-send-title', fieldGame.run.transmission ? 'correctAction' : 'sendTitle');
   setFieldText('field-send-close', notebookView ? 'sendNotebookBack' : 'sendChoicesBack');
   const labels = { guess: 'referenceGuess', official: 'referenceOfficial' };
   fieldElement('field-reference').replaceChildren(new Option(fieldCopy('referencePrompt'), ''),
     ...fieldSendSources().map((value) => new Option(fieldCopy(labels[value] ?? FIELD_NOTES[value]?.title), value)));
-  if (hasFieldProof()) fieldElement('field-reference').value = 'official';
   if (fieldAudio) stopFieldAudio(true);
   renderFieldAudio();
   updateFieldSend();
@@ -1101,6 +1143,7 @@ fieldElement('field-live-check').addEventListener('click', () => {
   readFieldClues('rooms', ['blue', 'yellow']);
 });
 fieldMobile.addEventListener('change', renderFieldActions);
+fieldLandscape.addEventListener('change', renderFieldActions);
 document.addEventListener('visibilitychange', scheduleHoldReply);
 function rewindFieldDay(goal = '') {
   if (currentFieldBriefing() || (!fieldFinished() && !goal)) return;
@@ -1112,7 +1155,7 @@ function rewindFieldDay(goal = '') {
   saveFieldDay();
   renderFieldDay();
   window.scrollTo(0, 0);
-  fieldElement('field-action-list').querySelector('.primary')?.focus({ preventScroll: true });
+  focusFieldAction();
 }
 fieldElement('field-rewind').addEventListener('click', () => rewindFieldDay());
 fieldElement('field-goal-start').addEventListener('click', () => {
@@ -1130,7 +1173,7 @@ fieldElement('field-goal-open').addEventListener('click', () => {
     run.goal = goal;
     saveFieldDay();
     renderFieldDay();
-    fieldElement('field-action-list').querySelector('.primary')?.focus({ preventScroll: true });
+    focusFieldAction();
     return;
   }
   fieldGoalDialog.returnValue = '';

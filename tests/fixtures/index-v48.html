@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="ko" data-qr-name="한려 FM, 정답이 먼저 나갔다" data-qr-url="https://gmlduqzhd123-lab.github.io/Last-Broad/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111a21">
+  <meta name="description" content="여수한려초 방송실. 마이크를 껐는데 정답이 먼저 나갔다. 8분을 되감아 퀴즈 결승을 바꾸는 추리 게임.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="한려 FM, 정답이 먼저 나갔다">
+  <meta property="og:description" content="마이크를 껐는데 정답이 먼저 나갔다. 여수한려초 방송실에서 8분을 되감아 결승을 바꿔라.">
+  <meta property="og:url" content="https://gmlduqzhd123-lab.github.io/Last-Broad/">
+  <meta property="og:image" content="https://gmlduqzhd123-lab.github.io/Last-Broad/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:image" content="https://gmlduqzhd123-lab.github.io/Last-Broad/og-image.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./school.css?v=48">
+  <!-- 첫 화면 교실 사진: 스크립트가 화면을 그리기 전에 미리 받기 시작한다 -->
+  <link rel="preload" as="image" href="./media/relay-classrooms.webp" fetchpriority="high">
+  <script defer src="./school-copy.js?v=48"></script>
+  <script defer src="./school.js?v=48"></script>
+  <script defer src="./screen.js?v=48"></script>
+  <script defer src="./ys-install.js"></script>
+  <script defer src="./ys-qr.js"></script>
+  <title>한려 FM, 정답이 먼저 나갔다</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <div><strong data-t="brand">한려 FM</strong><span data-t="school">여수한려초등학교</span></div>
+      </div>
+      <div class="tools">
+        <button class="utility" type="button" data-ys-install>📲 <span class="ys-wide" data-t="install">앱 설치</span><span class="ys-narrow" data-t="installShort">설치</span></button>
+        <button class="utility" type="button" data-qr data-label="qrLabel" aria-label="QR 코드로 공유">📱 QR</button>
+        <div class="play-tools" id="desktop-play-tools">
+          <button class="utility" id="sound" type="button" aria-pressed="false"></button>
+          <button class="utility journal-button" id="journal-open" type="button" aria-haspopup="dialog"><span data-t="journal">수첩</span><span id="journal-count" class="count"></span></button>
+        </div>
+        <a class="utility episode-link" id="episode-link" href="./episode-2.html" data-episode-two data-t="episodeTwoShort">2화</a>
+        <details class="menu" id="menu">
+          <summary class="utility" data-t="menu">메뉴</summary>
+          <div class="menu-items">
+            <button class="utility" id="language" type="button"></button>
+            <button class="utility" id="replay-intro" type="button" data-t="replayIntro">오프닝 다시 보기</button>
+            <button class="utility menu-qr" type="button" data-qr data-t="menuQr">📱 QR 코드로 공유</button>
+            <button class="utility" type="button" data-fullscreen data-t="fullscreen" aria-pressed="false" hidden>전체 화면</button>
+            <button class="utility" id="menu-reset" type="button" data-t="resetProgress" aria-haspopup="dialog">처음부터 다시</button>
+            <button class="utility" id="menu-ending-records" type="button" data-t="endingRecords" aria-haspopup="dialog" hidden>결말 기록</button>
+            <button class="utility" id="menu-epilogue" type="button" aria-haspopup="dialog" hidden>12:41 후일담 보기</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell first-broadcast" id="first-broadcast" aria-labelledby="first-broadcast-title" hidden>
+    <section class="first-broadcast-scene" id="first-broadcast-scene">
+      <div class="first-broadcast-meta">
+        <time datetime="12:40">12:40</time>
+        <strong id="first-broadcast-status" role="status"></strong>
+      </div>
+      <h1 id="first-broadcast-title" data-t="title">정답이 먼저 나갔다</h1>
+      <p class="first-broadcast-role" data-t="firstBroadcastRole">너는 5학년 방송 당번. 두 반이 문제보다 정답을 먼저 들었어.</p>
+      <div class="first-broadcast-rooms" aria-live="polite">
+        <div class="first-room first-room-blue">
+          <strong id="first-blue-label" data-t="classroomBlue">파랑 교실</strong>
+          <p id="first-broadcast-blue"></p>
+        </div>
+        <div class="first-room first-room-yellow">
+          <strong id="first-yellow-label" data-t="classroomYellow">노랑 교실</strong>
+          <p id="first-broadcast-yellow"></p>
+        </div>
+      </div>
+      <div class="first-broadcast-controls">
+        <p id="first-broadcast-jiu" class="first-broadcast-jiu" data-t="firstBroadcastJiu" hidden></p>
+        <button class="primary" id="first-broadcast-action" type="button" data-t="firstBroadcastPause">발표 잠깐 멈추기</button>
+      </div>
+    </section>
+  </main>
+
+  <main class="shell" id="game" hidden>
+    <div class="mobile-status" id="mobile-status">
+      <div class="mobile-clock-slot" id="mobile-clock-slot"></div>
+      <div class="play-tools" id="mobile-play-tools"></div>
+    </div>
+    <section class="hud" aria-labelledby="mission">
+      <div class="mission">
+        <div class="hud-meta"><span id="loop"></span><span id="memory" hidden></span></div>
+        <h2 id="mission" tabindex="-1"></h2>
+        <p id="rewind-hint" data-t="rewindBackupHint" hidden>12:36에 지우에게 방송을 맡기고 바로 선생님에게 가세요.</p>
+      </div>
+      <div id="desktop-clock-slot">
+        <div class="clock-face">
+          <time id="clock" aria-label="방송 시각">12:32</time>
+          <span id="budget"></span>
+        </div>
+        <p class="backup-route" id="backup-route" role="status" hidden></p>
+      </div>
+      <div class="track" id="track" aria-hidden="true"></div>
+      <ol class="rewind-timeline" id="rewind-timeline" data-label="rewindTimelineLabel" hidden>
+        <li><time datetime="12:32">12:32</time><span data-t="rewindHere">되감은 지금</span></li>
+        <li><time datetime="12:36">12:36</time><span id="rewind-cue-label">파일 교체 마감</span></li>
+        <li id="rewind-backup-cutoff" hidden><time datetime="12:39">12:39</time><span data-t="rewindBackupDeadline">새 문제 방송 마감</span></li>
+        <li><time datetime="12:40">12:40</time><span data-t="rewindAnnouncement">처음 본 발표 · 기록</span></li>
+      </ol>
+      <ol class="story-steps" id="quiz-steps" data-label="storyStepsLabel" hidden></ol>
+    </section>
+
+    <section class="loop-goals" id="loop-goals" aria-labelledby="goals-title" hidden>
+      <div class="goals-header">
+        <h2 id="goals-title" data-t="goalTitle">이번 회차 목표</h2>
+        <p id="goal-recommended" hidden></p>
+      </div>
+      <div class="goal-actions">
+        <button class="utility" id="goal-clean" data-goal="clean" type="button" aria-pressed="false"></button>
+        <button class="utility" id="goal-backup" data-goal="backup" type="button" aria-pressed="false"></button>
+        <button class="utility" id="goal-held" data-goal="held" type="button" aria-pressed="false"></button>
+      </div>
+      <p id="goal-tip" role="status"></p>
+    </section>
+
+    <div id="prevention-home">
+      <section class="prevention-plan" id="prevention-plan" aria-labelledby="prevention-deadline" hidden>
+        <h2 id="prevention-deadline"></h2>
+        <div class="prevention-items">
+          <div class="prevention-item">
+            <div><span data-t="preventionQueue">재생표</span> <strong id="prevention-schedule-status"></strong></div>
+            <div id="prevention-schedule-action"></div>
+          </div>
+          <div class="prevention-item">
+            <div><span data-t="preventionRehearsal">아침 연습 원본</span> <strong id="prevention-practice-status"></strong></div>
+            <div id="prevention-practice-action"></div>
+          </div>
+        </div>
+        <div class="prevention-warning" id="prevention-warning" hidden>
+          <div>
+            <p id="prevention-budget" role="status"></p>
+            <p id="prevention-backup-hint" data-t="preventionBackupHint">12:36에 지우에게 방송을 맡기고 선생님에게 예비 문제를 받아요.</p>
+          </div>
+          <button class="primary" id="prevention-backup" type="button" data-t="preventionBackup">예비 문제로 수습</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="play-grid">
+      <section class="scene" id="scene" aria-labelledby="game-title">
+        <div class="scene-inner">
+          <div class="scene-meta">
+            <p id="place"></p>
+            <p class="public-score"><span data-t="publicScoreLabel">공개 점수</span> <strong id="scoreboard"></strong></p>
+          </div>
+          <p id="public-score-pending" data-t="publicPending" hidden>교실 점수판 · 발표 대기</p>
+          <h1 id="game-title" tabindex="-1">결승 방송을 준비한다</h1>
+          <section class="relay-incident" id="relay-incident" aria-labelledby="relay-answer" hidden>
+            <div class="relay-voice">
+              <p class="relay-feed" id="relay-feed" data-phase="answer"><i aria-hidden="true"></i><span id="relay-feed-label">두 교실 스피커 · 송출 중</span></p>
+              <h2 class="relay-answer" id="relay-answer"><span data-t="relayAnswerStart">“정답은 </span><em data-t="relayAnswerNumber">3번</em><span data-t="relayAnswerEnd">입니다.”</span></h2>
+              <div class="relay-voice-bottom">
+                <p class="relay-mic" id="relay-mic"></p>
+                <button class="utility" id="relay-restart" type="button" data-t="relayRestart" hidden>대사 처음부터</button>
+                <button class="utility" id="relay-previous" type="button" hidden>
+                  <span data-t="relayPrevious">이전 위치로</span><small id="relay-previous-position"></small>
+                </button>
+              </div>
+              <div class="relay-controls">
+                <div class="relay-replay" id="relay-replay-slot"></div>
+                <button class="listen relay-compare" id="relay-compare" type="button" aria-haspopup="dialog" aria-controls="journal">
+                  <span id="relay-compare-label" data-t="relayCompare">녹음 대조</span><small class="relay-compare-readiness" id="relay-compare-readiness"></small><small data-t="noCost">시간 유지</small>
+                </button>
+              </div>
+            </div>
+            <div id="relay-incident-rooms">
+              <div id="relay-screen">
+                <figure class="relay-rooms" id="relay-rooms">
+                  <img src="./media/relay-classrooms.webp" width="1536" height="1024" alt="" fetchpriority="low" decoding="async">
+                  <figcaption>
+                    <span class="relay-blue" id="relay-blue-label" data-t="classroomBlue">파랑 교실</span>
+                    <span class="relay-yellow" id="relay-yellow-label" data-t="classroomYellow">노랑 교실</span>
+                  </figcaption>
+                  <div class="relay-choice-context" id="relay-choice-context" hidden>
+                    <p id="relay-blue-choice" data-t="relayBlueChoice">“답을 들었는데, 풀어도 돼요?”</p>
+                    <p id="relay-yellow-choice" data-t="relayYellowChoice">“새 문제면 다시 풀 수 있어요.”</p>
+                  </div>
+                </figure>
+                <div id="announcement-scores" hidden></div>
+                <p id="relay-public-score" class="relay-score" role="status" hidden>
+                  <span id="relay-score-label"></span> <strong id="relay-score-value"></strong>
+                </p>
+              </div>
+            </div>
+          </section>
+          <div id="queue-files" hidden></div>
+          <div class="scene-dialogue">
+            <strong id="relay-speaker" hidden></strong>
+            <p id="scene-line" role="status"></p>
+            <p id="relay-jiu" data-t="relayJiu" hidden>지우 “새 문제는 12:39까지야. 방송은 내가 맡을게.”</p>
+          </div>
+          <div id="queue-prevention"></div>
+          <details class="queue-bulletin" id="queue-bulletin" hidden>
+            <summary id="queue-bulletin-label"></summary>
+            <p id="queue-bulletin-copy"></p>
+          </details>
+          <div class="handoff-controls" id="handoff-controls" hidden>
+            <button class="primary" id="handoff-resume" type="button" aria-describedby="scene-line" hidden>방송 이어 듣기</button>
+            <button class="utility" id="handoff-skip" type="button" data-t="handoffSkip" aria-describedby="scene-line">안내 건너뛰기</button>
+          </div>
+          <p id="handoff-student" class="pre-broadcast-line" data-t="handoffStudent" role="status" hidden></p>
+          <div id="handoff-rooms" class="room-state-strip" role="status" aria-atomic="true" hidden>
+            <p id="handoff-receipt" data-t="handoffBothHeard" hidden>두 반 모두 지우 안내를 들었어요.</p>
+            <span id="handoff-blue-state" data-team="blue"></span>
+            <span id="handoff-yellow-state" data-team="yellow"></span>
+          </div>
+          <p id="fast-wait-summary" class="pre-broadcast-line" data-t="fastWaitSummary" role="status" hidden></p>
+          <p id="pre-broadcast-line" class="pre-broadcast-line" role="status" hidden></p>
+          <div class="opening-record" id="opening-record" hidden>
+            <p id="opening-record-copy" data-t="openingRecord">미래 녹음에 내 목소리가 들린다. 12:36에 정답이 먼저 나간다.</p>
+            <div id="opening-monitor"></div>
+            <div id="opening-action"></div>
+          </div>
+          <div class="guided-action" id="guided-action"></div>
+        </div>
+      </section>
+
+      <section class="console" id="console" aria-labelledby="console-title">
+        <div class="console-head">
+          <div><h2 id="console-title" data-t="console">방송 콘솔</h2><p id="console-status"></p></div>
+          <span id="air-label" class="air-label"><i aria-hidden="true"></i><span>ON AIR</span></span>
+        </div>
+        <div class="channels" id="channels">
+          <div class="channel" id="mic-channel"><span data-t="mic">마이크</span><strong id="mic-status"></strong></div>
+          <div class="channel" id="file-channel"><span data-t="file">전교 스피커</span><strong id="file-status"></strong></div>
+          <div class="channel" id="headphone-channel"><span data-t="headphones">미리듣기</span><strong id="headphone-status"></strong></div>
+        </div>
+        <p class="cue" id="cue"></p>
+        <div id="console-monitor">
+          <div id="monitor-controls">
+            <button class="listen" id="monitor" type="button">
+              <span class="play-symbol" aria-hidden="true">▶</span>
+              <span id="monitor-label"></span>
+              <small data-t="noCost">시간 유지</small>
+            </button>
+            <p class="monitor-caption" id="monitor-caption" role="status" tabindex="-1" hidden></p>
+            <p class="monitor-origin" id="monitor-origin" hidden></p>
+            <p class="excerpt-prompt" id="excerpt-prompt" data-t="excerptPrompt" hidden></p>
+            <button class="utility excerpt" id="save-excerpt" type="button" data-t="saveExcerpt" aria-describedby="excerpt-prompt" hidden>수첩에 저장</button>
+            <button class="utility excerpt" id="excerpt-compare" type="button" data-t="excerptCompare" hidden>수첩에서 두 녹음 비교하기</button>
+            <button class="utility excerpt" id="replay-incident" type="button" data-t="previewLeak" hidden>12:36 정답 유출 다시 듣기</button>
+            <button class="utility excerpt" id="incident-compare" type="button" data-t="incidentCompare" hidden>수첩에서 연습 원본과 비교</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="play-step">
+        <section class="swap-brief" id="swap-brief" aria-labelledby="swap-brief-title" hidden>
+          <h2 id="swap-brief-title" data-t="swapBriefTitle">12:36 방송 직전 · 예약 교체 완료</h2>
+          <ol class="swap-files">
+            <li><span data-t="swapBriefPreviousLabel">기존 예약</span><strong data-t="swapBriefPreviousFile">08:41 아침 연습</strong></li>
+            <li><span data-t="swapBriefNextLabel">새 예약</span><strong data-t="swapBriefNextFile">12:24 결승 문제</strong></li>
+          </ol>
+          <p data-t="swapBriefCaption">지우 “이름이 똑같아서 아침 연습 파일을 올렸어. 지금 진짜 결승 문제로 바꿨어.”</p>
+        </section>
+        <section id="classrooms" class="classrooms" aria-labelledby="classrooms-title" hidden>
+          <h2 id="classrooms-title" data-t="classroomTitle" tabindex="-1">두 교실의 답안 상황</h2>
+          <div class="classroom-question" id="classroom-question" hidden>
+            <p id="classroom-question-text"></p>
+            <ul class="backup-options" id="classroom-options" aria-labelledby="classroom-question-text"></ul>
+          </div>
+          <ul class="classroom-list">
+            <li id="blue-classroom"><span data-t="classroomBlue">파랑 교실</span><strong id="blue-classroom-status"></strong></li>
+            <li id="yellow-classroom"><span data-t="classroomYellow">노랑 교실</span><strong id="yellow-classroom-status"></strong></li>
+          </ul>
+          <p id="classrooms-line" role="status"></p>
+        </section>
+        <section class="answer-cards" id="answer-cards" aria-labelledby="answers-title" hidden>
+          <h2 id="answers-title" data-t="answersTitle">두 교실의 답안 카드</h2>
+          <p id="grade-question" hidden></p>
+          <p id="grade-prompt" hidden></p>
+          <ul id="answer-list"></ul>
+          <p id="grade-feedback" role="status" hidden></p>
+          <div id="answer-scores">
+            <dl id="score-slip" class="score-slip" hidden>
+              <dt id="private-score-label" data-t="privateScoreLabel">진행자만 보는 채점 점수</dt><dd id="private-score"></dd>
+              <dt id="pending-public-label" data-t="publicPending">교실 점수판 · 발표 대기</dt><dd id="pending-public-score"></dd>
+            </dl>
+          </div>
+        </section>
+
+        <section class="classrooms announcement-check" id="announcement-check" aria-labelledby="announcement-title" hidden>
+          <h2 id="announcement-title" data-t="announcementCheckTitle">두 교실의 발표 준비</h2>
+          <div id="relay-prep-rooms"></div>
+          <ul class="classroom-list">
+            <li id="blue-announcement"><span data-t="classroomBlue">파랑 교실</span><strong id="blue-announcement-status"></strong></li>
+            <li id="yellow-announcement"><span data-t="classroomYellow">노랑 교실</span><strong id="yellow-announcement-status"></strong></li>
+          </ul>
+          <p id="announcement-line" role="status"></p>
+          <div id="announcement-action"></div>
+          <button class="primary" id="backup-announce" type="button" data-t="announce" hidden>결승 결과 발표하기</button>
+        </section>
+
+        <section class="choices" id="choices" aria-label="행동">
+          <div class="action-heading"><h2 id="choices-heading">지금 할 일</h2><button class="utility small" id="review" type="button" data-t="review" hidden>회차 기록</button></div>
+          <p id="backup-deadline-note" data-t="finalBackupNote" hidden>남은 행동 1회. 지금 방송해야 두 교실이 새 문제를 풀 수 있어요.</p>
+          <div id="actions-home"><div class="actions" id="actions"></div></div>
+          <details id="guided-other-actions" class="guided-other-actions" hidden>
+            <summary class="utility" data-t="otherActions">다른 행동</summary>
+          </details>
+        </section>
+
+        <section class="ending" id="ending" hidden aria-labelledby="ending-title">
+          <div class="ending-meta">
+            <span id="ending-category"></span><span id="ending-count"></span>
+            <span class="archive-position" id="archive-position" hidden></span>
+            <span class="air-label" id="ending-on-air" hidden><i aria-hidden="true"></i>ON AIR</span>
+            <span class="air-label" id="ending-standby" data-mode="standby" hidden><i aria-hidden="true"></i><span data-t="announcementStandby">발표 대기</span></span>
+          </div>
+          <div class="ending-heading" id="ending-heading">
+            <h2 id="ending-title" tabindex="-1"></h2>
+            <button class="utility" id="replay-announcement" type="button" data-t="replayAnnouncement" hidden>12:40 방송 기록 보기</button>
+            <button class="primary" id="ending-epilogue" type="button" aria-haspopup="dialog" hidden>12:41 후일담 보기</button>
+            <div class="archive-tabs" id="archive-tabs" role="group" aria-label="방송 기록 장면" hidden>
+              <button class="utility" type="button" data-archive-beat="announce" data-t="archiveAnnouncement" aria-pressed="true">발표</button>
+              <button class="utility" type="button" data-archive-beat="winnerReaction" data-t="archiveReactions" aria-pressed="false">교실 반응</button>
+            </div>
+          </div>
+          <div class="ending-resume" id="ending-resume-panel" hidden>
+            <p id="ending-resume-copy">저장한 장면의 처음부터 이어볼 수 있어요.</p>
+            <button class="primary" id="ending-resume" type="button" data-t="endingResume">이어서 보기</button>
+            <button class="utility" id="ending-restart" type="button" data-t="endingRestart" hidden>발표 처음부터</button>
+          </div>
+          <div class="turn-review" id="ending-turn-review" hidden>
+            <div>
+              <p><strong data-t="turnChoiceLabel">이번 선택</strong> <span id="ending-choice"></span></p>
+              <p><strong data-t="turnEffectLabel">두 교실의 변화</strong> <span id="ending-effect"></span></p>
+              <p><strong data-t="turnExperimentLabel">다음에 해 볼 행동</strong> <span id="ending-experiment"></span></p>
+            </div>
+            <button class="utility" id="ending-records-open" type="button" data-t="endingRecords" aria-haspopup="dialog">결말 기록</button>
+          </div>
+          <p id="ending-caption" role="status"><span id="ending-caption-line"></span></p>
+          <div id="relay-ending-rooms" hidden></div>
+          <ul class="backup-options" id="backup-options" aria-labelledby="ending-caption" hidden></ul>
+          <div class="room-state-strip" id="hold-receipts" role="status" aria-atomic="true" hidden>
+            <span id="hold-blue-state" data-team="blue"></span>
+            <span id="hold-yellow-state" data-team="yellow"></span>
+          </div>
+          <p class="hold-decision" id="hold-decision" hidden></p>
+          <div class="hold-dialogue" id="hold-dialogue" hidden>
+            <p id="hold-question" data-t="holdStudentCaption"></p>
+            <p id="hold-answer" data-t="holdAnswerCaption"></p>
+          </div>
+          <ul class="winner-reactions" id="winner-reactions" hidden>
+            <li id="winner-room"><strong id="winner-room-title"></strong><p id="winner-room-line"></p></li>
+            <li id="other-room"><strong id="other-room-title"></strong><p id="other-room-line"></p></li>
+          </ul>
+          <p class="reaction-speaker" id="reaction-speaker" role="status"></p>
+          <p id="ending-story"></p>
+          <p class="ending-next" id="ending-next"></p>
+          <div id="ending-routes-panel" hidden>
+            <div class="end-actions" id="ending-routes"></div>
+            <p class="ending-next" data-t="endingUnlockHint">세 결말을 모두 보면 12:41 후일담이 열립니다.</p>
+          </div>
+          <div class="end-actions" id="ending-actions">
+            <button class="primary" id="rewind" type="button" data-t="rewind">12:32로 되감기</button>
+            <button class="utility" id="end-replay" type="button" data-t="replayEnding">결말 음성 듣기</button>
+            <button class="utility" id="replay-scene-audio" type="button" hidden>발표 재생</button>
+            <button class="utility" id="replay-scene-restart" type="button" data-t="archiveRestart" hidden>이 장면 처음부터</button>
+            <button class="utility" id="replay-return" type="button" data-t="replayReturn" hidden>결말로 돌아가기</button>
+            <button class="utility" id="ending-skip" type="button" data-t="endingSkip" hidden>결과 바로 보기</button>
+            <button class="primary" id="backup-confirm" type="button" data-t="backupConfirm" aria-describedby="ending-caption" hidden>문제 확인 · 두 교실 풀이 보기</button>
+          </div>
+        </section>
+      </div>
+
+      <details class="history" id="history" hidden>
+        <summary data-t="history">이번 회차 기록</summary>
+        <ol id="history-list"></ol>
+      </details>
+    </div>
+    <div class="mobile-action-dock" id="mobile-actions" role="group" aria-label="행동" hidden>
+      <div class="mobile-primary-actions" id="mobile-primary-actions"></div>
+      <button class="utility" id="other-actions-open" type="button" data-t="otherActions" aria-haspopup="dialog" aria-controls="other-actions-dialog" hidden>다른 행동</button>
+    </div>
+    <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>
+  </main>
+  <noscript><p class="shell">게임을 플레이하려면 브라우저의 JavaScript를 켜 주세요.</p></noscript>
+
+  <dialog id="intro" aria-labelledby="intro-title" class="intro">
+    <div class="intro-view" id="intro-view">
+      <div class="intro-copy">
+        <span id="intro-clock"></span>
+        <h2 id="intro-title" data-t="title">정답이 먼저 나갔다</h2>
+        <p id="intro-caption" role="status"></p>
+      </div>
+    </div>
+    <progress id="intro-progress" max="20000" value="0" data-label="introProgressLabel" aria-label="오프닝 진행"></progress>
+    <div class="dialog-actions">
+      <button class="utility" id="intro-sound" type="button" aria-pressed="false"></button>
+      <button class="primary" id="intro-start" type="button" data-t="start">바로 시작</button>
+    </div>
+  </dialog>
+
+  <dialog id="epilogue" aria-labelledby="epilogue-title" class="intro epilogue">
+    <div class="intro-view epilogue-view" id="epilogue-view" data-shot="record">
+      <div class="intro-copy">
+        <p class="epilogue-origin" id="epilogue-origin" data-t="epilogueOrigin">정상 방송 회차</p>
+        <time id="epilogue-clock" role="status">12:40</time>
+        <h2 id="epilogue-title" data-t="epilogueTitle">다음 방송</h2>
+        <p id="epilogue-frame" aria-live="polite"></p>
+        <p id="epilogue-caption"></p>
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <button class="primary" id="epilogue-advance" type="button">정상 방송 기록 열기</button>
+      <a class="primary episode-link" id="epilogue-episode" href="./episode-2.html" data-episode-two data-t="episodeTwoOpen" hidden>2화 시작</a>
+      <button class="utility" id="epilogue-close" type="button" data-t="close">닫기</button>
+    </div>
+  </dialog>
+
+  <dialog id="ending-records" aria-labelledby="ending-records-title">
+    <div class="dialog-heading">
+      <h2 id="ending-records-title" data-t="endingRecords">결말 기록</h2>
+      <button class="utility" id="ending-records-close" type="button" data-t="close">닫기</button>
+    </div>
+    <div class="dialog-body ending-records-list" id="ending-records-list"></div>
+  </dialog>
+
+  <dialog id="journal" aria-labelledby="journal-title">
+    <div class="dialog-heading"><div><h2 id="journal-title" data-t="journalTitle">방송 수첩</h2><p id="journal-clock-note" data-t="journalPause">수첩을 보는 동안 방송 시계가 멈춥니다.</p><p class="dialog-pause" id="journal-dialog-pause" data-t="dialogIncidentPaused" hidden>12:36 대사 일시정지</p></div><button class="utility" id="journal-close" type="button" data-t="close">닫기</button></div>
+    <div class="dialog-body">
+      <section id="compare-area" class="compare" aria-labelledby="compare-title">
+        <h3 id="compare-title" data-t="compareTitle" tabindex="-1">녹음 두 개를 대조하기</h3>
+        <p id="compare-prompt" data-t="comparePrompt">제목으로 들을 녹음을 골라요. ‘비교에 넣기’로 두 개를 골라요.</p>
+        <div id="recording-pair" class="recording-pair" hidden>
+          <div class="compare-options" id="compare-options"></div>
+          <div id="recording-transport">
+            <p id="recording-active" class="recording-active"></p>
+            <div class="recording-controls" id="recording-controls"></div>
+            <button class="utility" id="recording-transcript" type="button" aria-controls="recording-tail-text" aria-expanded="false" data-t="recordingTailRead">끝부분 글로 보기</button>
+            <p id="recording-tail-text" hidden></p>
+          </div>
+        </div>
+        <p id="compare-queue-note" class="compare-queue-note" data-t="compareQueueNote" hidden></p>
+        <p id="recording-missing" data-t="recordingMissing" hidden>방송실에서 아침 연습 원본을 찾으면 두 소리를 비교할 수 있어요.</p>
+        <div class="compare-result" id="compare-result" hidden>
+          <p id="compare-inference" class="compare-inference" hidden></p>
+          <p id="compare-feedback" role="status" tabindex="-1"></p>
+          <p id="compare-pair" class="compare-pair" hidden></p>
+          <div class="compare-relisten" id="compare-relisten" hidden></div>
+          <div class="relay-journal-guide" id="relay-journal-guide" hidden>
+            <p data-t="relayKeepBackup">이번 회차에는 두 교실로 돌아가 예비 문제를 진행할 수 있어요.</p>
+            <p><strong data-t="relayNextTurn">다음 회차</strong> <span id="relay-next-plan"></span></p>
+            <p class="relay-journal-mobile" data-t="relayNextMobile">휴대폰에서는 ‘다른 행동’도 확인하세요.</p>
+          </div>
+          <div class="compare-decision" id="compare-decision" hidden>
+            <button class="utility" id="journal-continue" type="button" data-t="journalContinue">이번 회차 계속</button>
+            <button class="primary" id="journal-rewind" type="button" data-t="rewind">12:32로 되감기</button>
+          </div>
+          <ul class="compare-evidence" id="compare-evidence" hidden>
+            <li data-t="compareQueueEvidence">12:36 예약 · 08:41 파일</li>
+            <li id="compare-mic-evidence"></li>
+            <li id="proof-taps-evidence" data-t="proofTapsEvidence" hidden></li>
+            <li id="proof-files-evidence" data-t="proofFilesEvidence" hidden></li>
+          </ul>
+          <p class="proof-path" id="proof-path" data-t="proofPath" hidden>08:41 연습 원본 → 12:36 재생 예약 → 전교 스피커</p>
+          <button type="button" class="primary" id="journal-swap" data-t="journalSwap" aria-describedby="proof-path" hidden>예약 교체하러 가기</button>
+          <div class="source-choice" id="source-choice" role="group" aria-labelledby="source-prompt" hidden>
+            <p id="source-prompt">이대로라면 12:36에 어느 쪽에서 정답이 나갈까요?</p>
+            <button class="utility" type="button" data-source="mic" data-t="mic" aria-pressed="false">마이크</button>
+            <button class="utility" type="button" data-source="file" data-t="queuedSource" aria-pressed="false">예약 음원</button>
+            <button type="button" class="primary" id="connect" data-t="connect">선택 확인</button>
+          </div>
+        </div>
+      </section>
+      <ol id="journal-clues" class="clues"></ol>
+    </div>
+    <div class="journal-caption" id="journal-caption" role="group" aria-labelledby="journal-caption-source">
+      <div class="journal-caption-meta">
+        <p id="journal-caption-source" data-t="journalCaptionTitle">녹음 자막</p>
+        <span id="journal-caption-time" hidden></span>
+      </div>
+      <p id="journal-caption-text" role="status" tabindex="0" data-t="journalCaptionPrompt">들을 녹음을 선택하세요.</p>
+      <div class="journal-caption-actions">
+        <button class="utility" id="journal-transport" type="button" data-t="journalAudioStart" aria-describedby="journal-caption-source" disabled>듣기</button>
+        <button class="utility" id="journal-repeat" type="button" data-t="journalRepeatSentence" aria-describedby="journal-caption-text" disabled>이 문장 다시 듣기</button>
+      </div>
+    </div>
+    <div class="journal-compare-actions" id="journal-compare-actions">
+      <div id="compare-replace" class="compare-replacement" hidden>
+        <p id="compare-replace-target" role="status"></p>
+        <div id="compare-replace-audio"></div>
+        <button type="button" class="utility" id="compare-replace-cancel" data-t="recordingSwapCancel">취소</button>
+        <div id="compare-replace-options" role="group" aria-labelledby="compare-replace-target"></div>
+      </div>
+      <div id="compare-selection-summary" role="status" aria-atomic="true" hidden>
+        <span id="compare-selected-count"></span>
+        <ul id="compare-selected-pair"></ul>
+      </div>
+      <button type="button" class="primary" id="compare" data-t="compare">두 녹음 대조</button>
+    </div>
+  </dialog>
+
+  <dialog id="other-actions-dialog" class="other-actions-dialog" aria-labelledby="other-actions-title">
+    <div class="dialog-heading"><h2 id="other-actions-title" data-t="otherActions">다른 행동</h2><button class="utility" id="other-actions-close" type="button" data-t="close">닫기</button></div>
+    <div class="dialog-body" id="other-actions-list"></div>
+  </dialog>
+
+  <dialog id="investigation-confirm" class="investigation-confirm" aria-labelledby="investigation-title" aria-describedby="investigation-dialog-pause investigation-message">
+    <div class="dialog-heading"><h2 id="investigation-title" data-t="investigationTitle">이번 회차에는 예비 문제를 방송할 수 없어요</h2></div>
+    <div class="dialog-body"><p class="dialog-pause" id="investigation-dialog-pause" data-t="dialogIncidentPaused" hidden>12:36 대사 일시정지</p><p id="investigation-message"></p></div>
+    <div class="dialog-actions">
+      <button class="utility" id="investigation-back" type="button" data-t="relayBackDecision" autofocus>두 교실 선택으로 돌아가기</button>
+      <button class="primary" id="investigation-go" type="button" data-t="investigationGo">예비 문제를 포기하고 조사</button>
+    </div>
+  </dialog>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-message">
+    <div class="dialog-heading"><h2 id="reset-title" data-t="resetTitle">처음부터 다시 할까요?</h2></div>
+    <div class="dialog-body"><p id="reset-message" data-t="resetMessage">이 기기의 이 브라우저에 저장된 1화·2화 진행, 수첩, 찾은 결말 기록을 모두 지워요. 다른 기기나 다른 브라우저의 기록은 그대로예요. 지운 기록은 되돌릴 수 없어요.</p></div>
+    <div class="dialog-actions">
+      <button class="utility" id="reset-cancel" type="button" data-t="resetCancel" autofocus>그대로 두기</button>
+      <button class="primary" id="reset-confirm" type="button" data-t="resetConfirm">기록 지우고 처음부터</button>
+    </div>
+  </dialog>
+
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <div class="dialog-heading"><div><h2 id="review-title" data-t="review">회차 기록</h2><p id="review-note"></p></div><button class="utility" id="review-close" type="button" data-t="close">닫기</button></div>
+    <div class="dialog-body"><ol id="review-list" class="review-list"></ol></div>
+    <div class="dialog-actions"><button class="primary" id="review-rewind" type="button" data-t="rewind">12:32로 되감기</button></div>
+  </dialog>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    navigator.serviceWorker.ready.then((registration) => registration.active?.postMessage({ cacheEpisode: 'school' }));
+  });</script>
+</body>
+</html>

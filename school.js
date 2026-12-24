@@ -2,10 +2,10 @@
 
 const LIMIT = 8;
 const CUE_TIME = 4;
-const INTRO_LENGTH = 20000;
+const INTRO_LENGTH = 20300;
 const SAVE_KEY = 'hallyeo-fm-quiz-final-v1';
 const AUDIO = {
-  future: 'future-review', opening: 'opening-question', leak: 'answer', door: 'door',
+  future: 'future-review', leak: 'answer', door: 'door',
   question: 'question', hold: 'hold-reason', backup: 'backup', clean: 'clean', student: 'student', deadline: 'deadline-v6',
   handoffLive: 'handoff-live', handoffLiveKnown: 'handoff-live-known', holdKnown: 'hold-reason-known',
   yellowReply: 'yellow-reply',
@@ -35,13 +35,35 @@ const CLUES = {
   leak: { title: 'leakClue', fact: 'leakFact', caption: 'leakClip', clip: 'leak' },
   mic: { title: 'micClue', fact: 'micFact' },
   schedule: { title: 'scheduleClue', fact: 'scheduleFact' },
-  finalQuestion: { title: 'finalQuestionClue', shortTitle: 'compareFinalQuestion', fact: 'finalQuestionFact', caption: 'questionClip', clip: 'question' },
-  practice: { title: 'practiceClue', shortTitle: 'comparePractice', fact: 'practiceFact', caption: 'leakClip', clip: 'practice' },
-  door: { title: 'doorClue', shortTitle: 'compareDoor', fact: 'doorFact', caption: 'doorClip', clip: 'door' },
+  finalQuestion: { title: 'finalQuestionClue', fact: 'finalQuestionFact', caption: 'questionClip', clip: 'question' },
+  practice: { title: 'practiceClue', fact: 'practiceFact', caption: 'leakClip', clip: 'practice' },
+  door: { title: 'doorClue', fact: 'doorFact', caption: 'doorClip', clip: 'door' },
   proof: { title: 'proofClue', fact: 'proofFact' },
 };
-const RECORDINGS = ['leak', 'practice', 'finalQuestion', 'door'];
-const MATCHING_RECORDINGS = ['leak', 'practice'];
+const RECORDINGS = ['leak', 'finalQuestion', 'door', 'practice'];
+// 첫 화면과 이야기가 바뀌면 올린다. 예전 판을 하던 사람에게도 새 첫 화면을 한 번 보여 준다.
+const OPENING_VERSION = 2;
+// 12:36 전에 살펴볼 수 있는 곳. 처음 볼 때만 1분이 든다.
+const PLACES = {
+  mute: { clue: 'mic', label: 'placeMic', detail: 'placeMicDetail', message: 'micMessage', title: 'caseMicTitle' },
+  schedule: { clue: 'schedule', label: 'placeSchedule', detail: 'placeScheduleDetail', message: 'scheduleMessage', title: 'caseScheduleTitle' },
+  hallVisit: { clue: 'door', label: 'placeHall', detail: 'placeHallDetail', message: 'hallMessage', title: 'caseHallTitle' },
+  practice: { clue: 'practice', label: 'placeArchive', detail: 'placeArchiveDetail', message: 'practiceMessage', title: 'caseArchiveTitle' },
+};
+const THEORIES = {
+  mic: { label: 'theoryMicLabel', detail: 'theoryMicPlan', check: 'theoryMicCheck', message: 'theoryMic', result: 'theoryMicResult', log: 'logTheoryMic' },
+  door: { label: 'theoryDoorLabel', detail: 'theoryDoorPlan', check: 'theoryDoorCheck', message: 'theoryDoor', result: 'theoryDoorResult', log: 'logTheoryDoor' },
+  file: { label: 'theoryFileLabel', detail: 'theoryFilePlan', check: 'theoryFileCheck', message: 'theoryFile', result: 'theoryFileResult', log: 'logTheoryFile' },
+  watch: { message: 'theoryWatch', result: 'theoryWatchResult', log: 'logTheoryWatch' },
+};
+// 녹음 보관함: 사고 방송과 같은 소리를 찾는다. shape는 소리를 못 듣는 교실을 위한 소리 그림.
+const ARCHIVE = [
+  { id: 'noon', name: 'queueFileName', time: '12:24', clip: 'question', caption: 'archiveNoonSound', shape: 'long' },
+  { id: 'blank', name: 'archiveNoName', time: '11:50', clip: 'doorTail', caption: 'archiveBlankSound', shape: 'thud' },
+  { id: 'morning', name: 'queueFileName', time: '08:41', clip: 'practice', caption: 'archiveMorningSound', shape: 'taps' },
+];
+const REPLIES = { kind: ['replyKind', 'replyKindAnswer'], plan: ['replyPlan', 'replyPlanAnswer'] };
+const FILE_NAMES = { final: ['nameFinal', 'nameFinalAnswer'], time: ['nameTime', 'nameTimeAnswer'], fresh: ['nameNew', 'nameNewAnswer'] };
 const RECORDING_TAILS = {
   leak: { clip: 'answerTail', caption: 'pencilTailClip' },
   practice: { clip: 'practiceTail', caption: 'pencilTailClip' },
@@ -106,17 +128,16 @@ const CLASSROOM_BEATS = ['received', 'solving', 'first', 'ready'];
 const CLASSROOM_DELAYS = [1000, 1750, 1400];
 const OPTION_NUMBER = ['①', '②', '③'];
 const INTRO_SHOTS = [
-  { at: 0, clock: '12:40', shot: 'future', caption: 'introHook' },
-  { at: 900, clock: '12:40', shot: 'future', caption: 'future', clip: 'future' },
-  { at: 10600, clock: '12:32', shot: 'shift', caption: 'introShift' },
-  { at: 12100, clock: '12:32', shot: 'studio', caption: 'opening', clip: 'opening' },
-  { at: 16900, clock: '12:32', shot: 'studio', caption: 'introFinal' },
+  { at: 0, clock: '12:36', shot: 'future', caption: 'introHook' },
+  { at: 4200, clock: '12:40', shot: 'future', caption: 'future', clip: 'future' },
+  { at: 13900, clock: '12:32', shot: 'shift', caption: 'introShift' },
+  { at: 17100, clock: '12:32', shot: 'studio', caption: 'introFinal' },
 ];
 
 const newRun = () => ({
-  elapsed: 0, room: 'studio', goal: '', mic: true, queued: false, leaked: false, leakMicOff: false,
+  elapsed: 0, room: 'studio', goal: '', plan: '', mic: true, queued: false, leaked: false, leakMicOff: false,
   assigned: false, handoffPending: false, handoffCheckpoint: null, backup: false, returned: false, briefed: false,
-  previewChecked: false, classroomsReady: false, swapBriefPending: false, questionDelivered: false, classroomAnswersReady: false,
+  swapBriefPending: false, questionDelivered: false, classroomAnswersReady: false,
   answersClosed: false, checked: false, gradeHint: false, announcementReady: false,
   outcome: '', endingCheckpoint: null, incidentCheckpoint: null, incidentPreviousCheckpoint: null,
   incidentManualCheckpoint: null, archiveCheckpoint: null,
@@ -137,17 +158,22 @@ function readIncidentCheckpoint(position) {
 
 function load() {
   const fresh = {
-    version: 2, loop: 1, known: ['future'], unlocked: [], compared: false, proofMicOff: false, seen: false,
-    firstBroadcastHeld: false, epilogueSeen: false,
+    version: 2, loop: 1, known: ['future'], unlocked: [], compared: false, seen: false,
+    firstBroadcastHeld: false, epilogueSeen: false, openingVersion: 0, quiet: false,
+    tried: [], report: { reply: '', name: '' },
     language: 'ko', sound: false, previous: null, leakOrigin: '', journalPositions: {}, journalLastClip: '',
     endingRecords: {}, epilogueProgress: 'record', run: newRun(),
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!saved || (saved.version !== 1 && saved.version !== fresh.version)) return fresh;
-    for (const flag of ['compared', 'proofMicOff', 'seen', 'sound', 'epilogueSeen', 'firstBroadcastHeld']) fresh[flag] = saved[flag] === true;
+    for (const flag of ['compared', 'seen', 'sound', 'epilogueSeen', 'firstBroadcastHeld', 'quiet']) fresh[flag] = saved[flag] === true;
     if (saved.language === 'en') fresh.language = 'en';
     if (Number.isSafeInteger(saved.loop) && saved.loop > 0) fresh.loop = saved.loop;
+    if (Number.isInteger(saved.openingVersion) && saved.openingVersion > 0) fresh.openingVersion = saved.openingVersion;
+    if (Array.isArray(saved.tried)) fresh.tried = Object.keys(THEORIES).filter((id) => saved.tried.includes(id));
+    if (Object.hasOwn(REPLIES, saved.report?.reply)) fresh.report.reply = saved.report.reply;
+    if (saved.report?.name === 'time') fresh.report.name = 'time';
     if (JOURNAL_CLIPS.has(saved.journalLastClip)) fresh.journalLastClip = saved.journalLastClip;
     if (saved.epilogueProgress === 'archive') fresh.epilogueProgress = 'archive';
     for (const clip of JOURNAL_CLIPS) {
@@ -207,6 +233,8 @@ function load() {
       fresh.run.archiveCheckpoint = { beat: archive.beat, open: archive.open === true, positions };
     }
     if (!Object.hasOwn(LOOP_GOALS, run.goal)) fresh.run.goal = '';
+    if (!Object.hasOwn(THEORIES, run.plan)) fresh.run.plan = '';
+    if (!Object.hasOwn(SCHOOL_COPY, run.message)) fresh.run.message = '';
     if (run.winnerCard) fresh.run.announcementReady = true;
     if (inAnnouncementStandby(fresh.run)) fresh.run.mic = false;
     if (run.checked) fresh.run.answersClosed = true;
@@ -224,13 +252,8 @@ function load() {
         if (entry.text === 'backupClip') entry.minute = LIMIT - 1;
       }
     }
-    if (fresh.known.includes('proof') && !Object.hasOwn(saved, 'proofMicOff')) {
-      const proofIndex = fresh.run.log.findIndex((entry) => entry.text === 'logProof');
-      if (proofIndex >= 0) {
-        fresh.proofMicOff = fresh.run.log.slice(0, proofIndex)
-          .some((entry) => entry.text === 'micMessage' || entry.text === 'logLeakOff');
-      }
-    }
+    // 맨 처음 판에서는 채점이 12:37에 끝났다. 지금 판의 발표 준비 시각으로 옮긴다
+    if (run.queued && run.checked && !run.outcome && run.elapsed > CUE_TIME && run.elapsed < LIMIT - 2) fresh.run.elapsed = LIMIT - 2;
     if (run.leaked) fresh.leakOrigin = 'rewound';
     else if (!fresh.leakOrigin && fresh.run.log.some((entry) => entry.text === 'excerptLogged')) fresh.leakOrigin = 'future';
     return fresh;
@@ -256,24 +279,47 @@ let incidentRestoreFailed = false;
 let handoffTimer;
 let handoffPlayback;
 let handoffWaiting = game.run.handoffPending && game.seen;
+// 조사 화면: places(살펴볼 곳) → theory(원인 고르기) → files(12:36에 틀 파일 고르기)
+let caseView = 'places';
+let caseHint = '';
+let hintStep = 0;
+let archiveNote = '';
+let nameNote = '';
+const archiveHeard = new Set();
 let handoffLoading = false;
 let journalTrack;
 let recordingSource;
 let journalExitFocus;
 let journalOpener;
-let journalHadProof;
 let endingRecordsReturn;
 let monitorSelection;
-let pendingInvestigation;
-const selected = new Set(game.compared ? MATCHING_RECORDINGS.filter((id) => game.known.includes(id)) : []);
 const mobileClock = window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)');
 const mobileActions = $('mobile-actions');
 const otherActions = $('other-actions-dialog');
-const investigationConfirm = $('investigation-confirm');
 let dockedControls = [];
-let comparisonFeedback = '';
-let selectedSource = '';
-let replacementRecording;
+// 배포 직후에는 브라우저에 남은 예전 HTML이 새 스크립트와 만날 수 있다.
+// 새 요소는 여기서 만들고, 더 쓰지 않는 예전 요소는 감춘다.
+function ensure(id, tag, className, place) {
+  const found = $(id);
+  if (found) return found;
+  const element = document.createElement(tag);
+  element.id = id;
+  element.className = className;
+  if (tag === 'button') element.type = 'button';
+  place(element);
+  return element;
+}
+for (const id of ['relay-compare', 'incident-compare', 'excerpt-compare', 'save-excerpt', 'excerpt-prompt', 'compare-prompt', 'journal-compare-actions', 'recording-missing']) {
+  $(id)?.setAttribute('hidden', '');
+}
+const openingTape = ensure('first-broadcast-tape', 'div', 'first-broadcast-tape', (element) => $('first-broadcast-scene').querySelector('.first-broadcast-rooms').after(element));
+const openingListen = ensure('first-broadcast-listen', 'button', 'utility', (element) => $('first-broadcast-action').after(element));
+openingTape.setAttribute('aria-live', 'polite');
+const caseDetail = ensure('case-detail', 'div', 'case-detail', (element) => document.querySelector('.scene-dialogue').after(element));
+const theoryResult = ensure('theory-result', 'p', 'theory-result', (element) => $('relay-answer').after(element));
+theoryResult.setAttribute('role', 'status');
+const answerPayoff = ensure('answer-payoff', 'p', 'answer-payoff', (element) => $('announcement-title').after(element));
+const caseReport = ensure('case-report', 'div', 'case-report', (element) => $('ending-next').before(element));
 
 const t = (key, ...args) => (SCHOOL_COPY[key]?.[game.language === 'en' ? 1 : 0] || '').replace(/\{(\d+)\}/g, (_, index) => args[index] ?? '');
 const known = (id) => game.known.includes(id);
@@ -380,8 +426,11 @@ function playAudio(id, explicit = false, after = null, options = {}) {
 }
 function toggleSound() {
   game.sound = !game.sound;
+  const wasQuiet = game.quiet;
+  if (game.sound) game.quiet = false;
   save();
   renderSound();
+  if (wasQuiet !== game.quiet) renderCaseDetail();
   if (manualRecording || journalTrack) return;
   if (incidentScene) {
     const scene = incidentScene;
@@ -434,6 +483,15 @@ function recordBackupBeat(key, minute) {
 }
 
 const awaitingQuestion = (run) => run.queued && run.elapsed === CUE_TIME && !run.swapBriefPending && !run.questionDelivered && !run.outcome;
+// 누를 것이 없는 기다리는 장면에서도 키보드 위치를 잃지 않게 한다
+function keepFocus() {
+  if (document.activeElement !== document.body) return;
+  // 휴대폰의 발표 준비 화면에는 위쪽 목표 칸이 없다
+  const target = $('mission').getClientRects().length ? $('mission') : $('announcement-title');
+  target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+}
+
 function confirmQuestionDelivery(run = game.run) {
   if (run !== game.run || !awaitingQuestion(run)) return;
   stopAudio();
@@ -442,6 +500,7 @@ function confirmQuestionDelivery(run = game.run) {
   record('logClean');
   save();
   startClassrooms('clean');
+  keepFocus();
 }
 
 function playQuestion(explicit = false, button = null) {
@@ -475,6 +534,20 @@ function awaitingAnnouncementCheck(run) {
   return inAnnouncementStandby(run) && run.elapsed === LIMIT - 2 && !run.announcementReady;
 }
 
+// 창이 열려 있으면 닫힐 때까지 기다렸다가 다음 장면으로 넘어간다
+function whenClear(run, delay, stillDue, next) {
+  setTimeout(() => {
+    if (game.run !== run || !stillDue()) return;
+    if (document.querySelector('dialog[open]')) whenClear(run, 600, stillDue, next);
+    else next();
+  }, delay);
+}
+
+const answersWaiting = (run) => run.queued && run.classroomAnswersReady && !run.answersClosed && !run.outcome;
+function collectAnswers(run, delay = 1300) {
+  whenClear(run, delay, () => answersWaiting(run), () => step('closeAnswersMessage', (next) => { next.answersClosed = true; }));
+}
+
 function startAnnouncementSignals(run) {
   announcementSignal = 0;
   const stillWaiting = () => game.run === run && awaitingAnnouncementCheck(run);
@@ -483,10 +556,8 @@ function startAnnouncementSignals(run) {
     if (!stillWaiting() || announcementSignal !== 1) return;
     announcementSignal = 2;
     render();
-    if (canPlay()) {
-      playAudio('readyBlue');
-      actionButton('confirmAnnouncement')?.focus({ preventScroll: true });
-    }
+    if (canPlay()) playAudio('readyBlue');
+    whenClear(run, 1700, stillWaiting, () => step('announcementCheckMessage', (next) => { next.announcementReady = true; }));
   };
   setTimeout(() => {
     if (!stillWaiting()) return;
@@ -590,7 +661,7 @@ function playIncident(explicit = false, button = null, checkpoint = null, restor
   function playBeat(index) {
     if (incidentScene !== scene) return;
     clearTimeout(scene.timer);
-    const beat = INCIDENT_BEATS[index];
+    const beat = game.run.plan && INCIDENT_BEATS[index]?.phase === 'jiu' ? null : INCIDENT_BEATS[index];
     if (!beat) { stopAudio(); return; }
     if (index !== firstBeat && scene.source) {
       URL.revokeObjectURL(scene.source);
@@ -685,13 +756,15 @@ function endingFor(run) {
   if (!basic) return null;
   const explained = run.briefed ? EXPLAINED_ENDINGS[run.outcome] : null;
   const ending = explained ? { ...basic, ...explained } : basic;
-  if (run.outcome !== 'held') return ending;
+  // 08:41 파일을 직접 틀어 본 뒤라면 지우가 ‘어디서 나온 거야?’라고 되묻지 않는다
+  const airedFile = !explained && run.plan === 'file';
+  if (run.outcome !== 'held') return airedFile && run.outcome === 'backup' ? { ...ending, story: 'endBackupFileStory' } : ending;
   if (missedBackupAirtime(run)) return { ...ending, story: 'endHeldMissedAirtime', next: 'rewindAirtimeHint' };
   const missedDeparture = run.log.some((entry) => entry.text === 'logBackupClosed');
   return {
     ...ending,
     decision: missedDeparture ? 'endHeldMissedDeparture' : 'endHeldByChoice',
-    story: !explained && !run.leakMicOff ? 'endHeldOther' : ending.story,
+    story: airedFile ? 'endHeldFileStory' : !explained && !run.leakMicOff ? 'endHeldOther' : ending.story,
     next: missedDeparture ? 'rewindBackupHint' : '',
   };
 }
@@ -798,6 +871,8 @@ function askAboutEnvelope() {
   primaryAction()?.focus({ preventScroll: true });
 }
 
+// 원인을 찾던 회차에서 사고가 나면 되감기를 먼저 권하고, 수습 방법은 선택으로 둔다
+const suggestsRewind = (run) => canStartBackup(run) && !['backup', 'held'].includes(activeGoal());
 const canStartBackup = (run) => run.leaked && !run.assigned && !run.outcome && run.elapsed === CUE_TIME;
 const missedBackup = (run) => run.leaked && !run.assigned && run.elapsed > CUE_TIME;
 const lastBackupChance = (run) => run.returned && !run.outcome && run.elapsed === LIMIT - 1;
@@ -892,9 +967,7 @@ function startClassrooms(kind) {
       setTimeout(() => showPhase(index + 1), CLASSROOM_DELAYS[index]);
     }
     render();
-    if (scene.phase === 'ready' && !ending && !$('journal').open && !$('review-dialog').open) {
-      actionButton('closeAnswers')?.focus({ preventScroll: true });
-    }
+    if (scene.phase === 'ready' && !ending) collectAnswers(run);
   }
   const firstAnswerLogged = ending && run.log.some((entry) => entry.text === 'logBackupFirstAnswer');
   showPhase(firstAnswerLogged ? CLASSROOM_BEATS.indexOf('first') : 0);
@@ -1335,6 +1408,7 @@ function finish(kind) {
 function step(message, apply = null, outcome = '', minutes = 1) {
   const r = game.run;
   if (r.outcome || r.elapsed >= LIMIT) return;
+  const onCase = investigating();
   if (!outcome && lastBackupChance(r)) record('logBackupAirtimeMissed');
   r.gradeHint = false;
   monitorSelection = null;
@@ -1346,17 +1420,16 @@ function step(message, apply = null, outcome = '', minutes = 1) {
   const endMinute = r.elapsed + minutes;
   for (let minute = r.elapsed + 1; minute < endMinute; minute += 1) {
     const cue = PRE_BROADCAST[minute];
-    if (cue) record(cue.caption, minute);
+    if (cue && !onCase) record(cue.caption, minute);
   }
   r.elapsed = endMinute;
   r.message = message;
   if (message) record(message);
-  const leadIn = PRE_BROADCAST[r.elapsed];
+  const leadIn = leadInCue();
   if (leadIn) {
     record(leadIn.caption);
-    if (!audio && message !== 'previewQueuedMessage' && message !== 'scheduleMessage') playAudio(leadIn.clip);
+    if (!audio) playAudio(leadIn.clip);
   }
-  if (message === 'scheduleMessage' && r.elapsed < CUE_TIME) playAudio('queueQuestion');
   if (r.elapsed === CUE_TIME) {
     if (r.queued) {
       r.message = 'cueClean';
@@ -1370,8 +1443,9 @@ function step(message, apply = null, outcome = '', minutes = 1) {
     } else {
       r.leaked = true;
       r.leakMicOff = !r.mic;
-      learn('mic');
+      if (r.leakMicOff) learn('mic');
       learn('leak');
+      if (r.plan && !game.tried.includes(r.plan)) game.tried.push(r.plan);
       game.leakOrigin = 'rewound';
       record(r.leakMicOff ? 'logLeakOff' : 'logLeakOn');
       r.message = r.room === 'hall' ? 'incidentHall' : 'incidentScene';
@@ -1392,20 +1466,19 @@ function step(message, apply = null, outcome = '', minutes = 1) {
   render();
   if (showingAnnouncementPrep(r)) revealPanel($('announcement-check'), true);
   if (gradingQuiz()) focusGradeCard();
-  else if (lateQueueInspection()) {
-    revealPanel($('scene'));
-    $('game-title').focus({ preventScroll: true });
-  } else primaryAction()?.focus({ preventScroll: true });
+  else if (investigating()) showCaseScene();
+  else primaryAction()?.focus({ preventScroll: true });
+  keepFocus();
 }
 
-function rewind(reason = '', goal = '') {
+function rewind(goal = '') {
   if (endingScene) return;
   const r = game.run;
   const broadcasts = ['logClean', 'logBackup', 'logLeakOff', 'logLeakOn', 'logQuestionStarted'];
   const backupRecap = missedBackupAirtime(r) ? { minute: LIMIT - 1, text: 'logBackupAirtimeMissed' }
     : r.backup && !r.outcome ? { minute: r.elapsed, text: r.returned ? 'logBackupVoluntaryRewind' : 'logBackupEnvelopeRewind' }
       : r.log.findLast((entry) => entry.text === 'logBackupClosed');
-  const decision = reason === 'logMicCheckRewind' ? { minute: r.elapsed, text: reason } : null;
+  const decision = r.leaked && !r.outcome && !r.assigned && r.plan ? { minute: CUE_TIME, text: THEORIES[r.plan].log } : null;
   const moment = decision ?? backupRecap
     ?? r.log.findLast((entry) => broadcasts.includes(entry.text))
     ?? r.log.findLast((entry) => entry.text === 'logProof');
@@ -1418,6 +1491,7 @@ function rewind(reason = '', goal = '') {
     if (track.source) URL.revokeObjectURL(track.source);
   }
   rememberedArchive = null;
+  resetCaseView();
   game.run.goal = goal;
   classroomScene = null;
   clearHandoffPlayback();
@@ -1435,22 +1509,25 @@ function rewind(reason = '', goal = '') {
   save();
   render();
   window.scrollTo(0, 0);
-  $('mission').focus({ preventScroll: true });
+  if (showingOpening()) $('first-broadcast-action').focus({ preventScroll: true });
+  else $('mission').focus({ preventScroll: true });
 }
 
 const retryEnvelopeAirtime = () => ['logBackupAirtimeMissed', 'logBackupVoluntaryRewind', 'logBackupEnvelopeRewind'].includes(game.previous?.text);
-const openingTurn = () => game.loop === 1 && game.run.elapsed === 0 && !game.run.outcome;
-const openingMicTest = () => game.loop === 1 && game.run.elapsed === 1 && game.run.message === 'micMessage'
-  && !game.run.mic && !known('schedule');
-const openingInvestigation = () => game.loop === 1 && game.run.elapsed < CUE_TIME
-  && ['scheduleMessage', 'practiceMessage'].includes(game.run.message);
-const lateQueueInspection = () => !game.run.outcome && game.run.elapsed === CUE_TIME - 1
-  && game.run.message === 'scheduleMessage';
+// 새 첫 화면은 회차가 시작되는 12:32에만 보여 준다. 진행 중인 회차에는 끼어들지 않는다.
+const showingOpening = () => (!game.seen || game.openingVersion < OPENING_VERSION)
+  && game.run.elapsed === 0 && !game.run.outcome && !game.run.goal;
+// 12:36 전에 원인을 찾는 중인가 (예비 문제·보류를 고른 회차에는 사고를 기다린다)
+const investigating = () => {
+  const run = game.run;
+  return !run.outcome && !run.leaked && !run.queued && run.elapsed < CUE_TIME && !['backup', 'held'].includes(activeGoal());
+};
+// 조사하는 동안에는 봉투 이야기가 끼어들지 않게 12:35 교실 신호만 들려준다
+const leadInCue = () => investigating() && game.run.elapsed !== CUE_TIME - 1 ? undefined : PRE_BROADCAST[game.run.elapsed];
 const missingEndingGoals = () => Object.keys(LOOP_GOALS).filter((goal) => !game.unlocked.includes(goal));
 
 function recommendedGoal() {
-  if (game.loop < 2) return '';
-  if (game.previous?.text === 'logMicCheckRewind') return 'clean';
+  if (!game.unlocked.includes('clean')) return 'clean';
   const reason = game.previous?.text;
   if (retryEnvelopeAirtime() && reason !== 'logBackupAirtimeMissed') return 'backup';
   if (['logBackupAirtimeMissed', 'logBackupClosed'].includes(reason) && !game.unlocked.includes('backup')) return 'backup';
@@ -1458,28 +1535,15 @@ function recommendedGoal() {
 }
 
 const activeGoal = () => game.run.goal || recommendedGoal();
-const consideringPrevention = () => {
-  const r = game.run;
-  const goal = activeGoal();
-  return (goal === 'clean' || (game.loop === 1 && !goal)) && !r.queued && !r.outcome && r.elapsed < CUE_TIME;
-};
-function preventionActionCount() {
-  const clues = known('proof') ? 0 : ['mic', 'schedule', 'practice'].filter((id) => !known(id)).length;
-  return clues + (game.run.room === 'hall' ? 1 : 0) + 1;
-}
-const preventionIsShort = () => consideringPrevention() && preventionActionCount() > CUE_TIME - game.run.elapsed;
-const showingPreventionPlan = () => game.loop === 1 ? preventionIsShort() : consideringPrevention();
-
 function mission() {
   const r = game.run;
   if (r.outcome) return 'missionEnd';
-  if (openingTurn()) return 'missionOpening';
   if (r.handoffPending) return 'handoffOnAirStatus';
   if (r.leaked) {
     if (r.assigned && !r.backup) return 'missionGet';
     if (r.backup && !r.returned) return 'missionReturn';
     if (r.returned) return lastBackupChance(r) ? 'missionLastBackup' : 'missionUse';
-    return canStartBackup(r) ? 'missionLate' : 'missionHold';
+    return canStartBackup(r) ? suggestsRewind(r) ? 'missionLeakAgain' : 'missionLate' : 'missionHold';
   }
   if (r.swapBriefPending) return 'swapBriefTitle';
   if (awaitingQuestion(r)) return 'missionQuestionDelivery';
@@ -1489,11 +1553,7 @@ function mission() {
   if (r.queued) return 'missionClean';
   if (activeGoal() === 'backup') return retryEnvelopeAirtime() ? 'missionOpenEnvelope' : 'missionGoalBackup';
   if (activeGoal() === 'held') return 'missionGoalHeld';
-  if (preventionIsShort()) return 'preventionMission';
-  if (known('proof')) return 'missionFix';
-  if (known('practice') && known('schedule')) return 'missionCompare';
-  if (known('schedule') && !known('practice') && r.room === 'studio') return 'queueLesson';
-  return 'missionFind';
+  return 'missionGoal';
 }
 
 function actionChoices() {
@@ -1505,7 +1565,7 @@ function actionChoices() {
     const lastChance = lastBackupChance(r);
     const canLeaveNow = canStartBackup(r);
     const compactRelay = canLeaveNow && mobileClock.matches && $('relay-incident');
-    const clueWarning = lastChance ? 'finalClueCost' : canLeaveNow ? 'handoffClueCost' : '';
+    if (suggestsRewind(r)) offer('rewindNow', 'rewindNowDetail', () => rewind(r.goal), true);
     if (canLeaveNow) {
       const explain = known('proof');
       const inHall = r.room === 'hall';
@@ -1531,8 +1591,6 @@ function actionChoices() {
       () => step('', briefJiu, 'backup'), false, lastChance ? 'finalBackupAir' : 'useBackup');
     const holdDetail = lastChance ? 'finalHoldDetail' : compactRelay ? 'relayHoldDetail' : canLeaveNow ? 'handoffHoldDetail' : 'holdDetail';
     offer('hold', holdDetail, () => step('', briefJiu, 'held'), false, lastChance ? 'finalBackupHold' : compactRelay ? 'relayHold' : 'hold');
-    if (r.room === 'studio' && !known('practice')) offer('practice', clueWarning || 'practiceDetail', () => step('practiceMessage', () => learn('practice')));
-    if (r.room === 'studio' && !known('schedule')) offer('schedule', clueWarning || 'scheduleDetail', () => step('scheduleMessage', learnSchedule));
     return choices;
   }
   if (r.swapBriefPending) {
@@ -1544,18 +1602,8 @@ function actionChoices() {
     return choices;
   }
   if (r.elapsed >= CUE_TIME) {
-    if (!r.answersClosed && r.elapsed < LIMIT - 2) {
-      if (r.classroomAnswersReady) {
-        offer('closeAnswers', 'closeAnswersDetail', () => step('closeAnswersMessage', (run) => { run.answersClosed = true; }));
-      }
-    } else if (awaitingAnnouncementCheck(r)) {
-      if (announcementSignal === 2) {
-        offer('confirmAnnouncement', 'confirmAnnouncementDetail',
-          () => step('announcementCheckMessage', (run) => { run.announcementReady = true; }));
-      }
-    } else {
-      offer('announce', 'announceDetail', () => step('', null, 'clean'));
-    }
+    // 답안 마감과 발표 준비 확인은 두 교실 신호를 보여 준 뒤 저절로 넘어간다
+    if (r.elapsed === LIMIT - 1) offer('announce', 'announceDetail', () => step('', null, 'clean'));
     return choices;
   }
   if (r.room === 'hall') {
@@ -1564,43 +1612,12 @@ function actionChoices() {
     }
     offer('returnStudio', 'returnDetail', () => step('returnMessage', (run) => { run.room = 'studio'; }));
   } else if (r.queued) {
-    if (!r.previewChecked && r.elapsed < CUE_TIME - 1) {
-      offer('previewQueued', 'previewQueuedDetail', () => {
-        step('previewQueuedMessage', (run) => { run.previewChecked = true; });
-        playAudio('question');
-      });
-    } else if (!r.classroomsReady && r.elapsed < CUE_TIME - 1) {
-      offer('checkClassrooms', 'checkClassroomsDetail', () => step('checkClassroomsMessage', (run) => { run.classroomsReady = true; }));
-    } else {
-      offer('callFinal', 'callFinalDetail', () => step('callFinalMessage'));
-    }
+    // 예전 판에서 12:36 전에 파일을 바꿔 둔 저장 기록
+    const cost = CUE_TIME - r.elapsed;
+    choices.push({ id: 'callFinal', detail: 'callFinalDetail', cost, run: () => step('callFinalMessage', null, '', cost) });
     return choices;
-  } else if (!r.queued) {
-    if (known('proof')) offer('swap', 'swapDetail', () => step('swapMessage', (run) => {
-      briefJiu(run);
-      run.queued = true;
-    }));
-    if (r.mic) {
-      const detail = openingTurn() ? 'openingMuteDetail' : r.elapsed === CUE_TIME - 1 ? 'muteDeadlineDetail' : 'muteDetail';
-      offer('mute', detail, () => step('micMessage', (run) => { run.mic = false; learn('mic'); }));
-    }
-    if (!known('schedule')) offer('schedule', 'scheduleDetail', () => step('scheduleMessage', learnSchedule));
-    if (!known('practice')) offer('practice', 'practiceDetail', () => step('practiceMessage', () => learn('practice')), false,
-      r.message === 'scheduleMessage' ? 'queueFindOriginal' : 'practice');
-    if (!known('proof') && known('practice') && known('schedule')) {
-      const choice = known('leak') ? { id: 'check', detail: 'checkDetail', run: () => {
-        openJournal();
-        const title = $('compare-title');
-        title.scrollIntoView({ block: 'start' });
-        title.focus({ preventScroll: true });
-      }, free: true }
-        : { id: 'findExcerpt', detail: 'findExcerptDetail', run: () => {
-          playMonitor();
-          $('save-excerpt').focus();
-        }, free: true };
-      if (known('mic')) choices.unshift(choice);
-      else choices.push(choice);
-    }
+  } else {
+    if (r.mic) offer('mute', 'muteDetail', () => step('micOffMessage', (run) => { run.mic = false; learn('mic'); }));
     const revisit = known('door');
     offer('hallVisit', revisit ? 'hallRevisitDetail' : 'hallDetail', () => {
       step(revisit ? 'hallRevisitMessage' : 'hallMessage', (run) => {
@@ -1610,13 +1627,11 @@ function actionChoices() {
           playAudio('door');
         }
       });
-    }, false, revisit ? 'hallRevisit' : 'hallVisit');
+    }, false, revisit ? 'hallRevisit' : 'placeHall');
   }
   const goal = activeGoal();
   const waitingForLeak = goal === 'backup' || goal === 'held';
-  const choseLeakRoute = r.goal === 'backup' || r.goal === 'held';
-  const retryingEnvelope = goal === 'backup' && retryEnvelopeAirtime();
-  if ((choseLeakRoute || retryingEnvelope) && r.room === 'studio' && !r.mic && r.elapsed > 0 && r.elapsed < CUE_TIME - 1) {
+  if (waitingForLeak && r.room === 'studio' && r.elapsed < CUE_TIME - 1) {
     const cost = CUE_TIME - r.elapsed;
     choices.unshift({ id: 'waitUntilLeak', detail: 'fastWaitDetail', cost, run: () => step('logFastWait', null, '', cost) });
   }
@@ -1630,13 +1645,6 @@ function chooseAction(perform) {
   perform();
 }
 
-function confirmInvestigation(label, perform) {
-  pendingInvestigation = { run: game.run, perform };
-  text('investigation-message', 'investigationMessage', t(label));
-  pauseIncident();
-  investigationConfirm.showModal();
-}
-
 function renderChoices() {
   const r = game.run;
   const lastChance = lastBackupChance(r);
@@ -1644,27 +1652,27 @@ function renderChoices() {
     handoff: ['decisionNewQuestion', r.room === 'hall' ? 'decisionNewQuestionHall' : 'decisionNewQuestionEffect'],
     hold: ['decisionHoldWinner', 'decisionHoldWinnerEffect'],
   } : {};
-  const openingAction = $('opening-action');
   const storyAction = $('guided-action');
   const announcementAction = $('announcement-action');
-  openingAction?.replaceChildren();
   storyAction.replaceChildren();
   announcementAction.replaceChildren();
-  $('choices').hidden = Boolean(r.outcome || r.handoffPending || gradingQuiz() || (r.questionDelivered && !r.classroomAnswersReady));
+  const waiting = r.questionDelivered && !r.answersClosed || awaitingAnnouncementCheck(r);
+  $('choices').hidden = Boolean(r.outcome || r.handoffPending || gradingQuiz() || waiting);
   text('choices-heading', lastChance ? 'finalBackupTitle' : 'actions');
   $('backup-deadline-note').hidden = !lastChance;
   $('review').hidden = !r.elapsed || Boolean(r.outcome) || r.handoffPending;
   if ($('choices').hidden) { $('actions').replaceChildren(); return; }
+  const otherWays = t(suggestsRewind(r) ? 'otherWays' : 'otherActions');
+  for (const label of [$('guided-other-actions').querySelector('summary'), $('other-actions-open'), $('other-actions-title')]) {
+    if (label) label.textContent = otherWays;
+  }
+  if (investigating()) { renderCaseBoard(); return; }
   const choices = actionChoices();
   const goal = activeGoal();
   let priority;
   if (goal === 'held' && r.leaked && !r.assigned) priority = 'hold';
   if (goal && goal !== 'clean' && !r.queued && !r.leaked && choices[0]?.id !== 'waitUntilLeak') {
-    priority = r.mic && r.room === 'studio' ? 'mute' : 'advance';
-  }
-  if (preventionIsShort()) priority = lateQueueInspection() && !known('practice') ? 'practice' : 'advance';
-  else if (showingPreventionPlan() && r.elapsed <= CUE_TIME - 2 && known('mic') && !known('proof')) {
-    priority = !known('schedule') ? 'schedule' : !known('practice') ? 'practice' : priority;
+    priority = 'advance';
   }
   const priorityIndex = choices.findIndex((choice) => choice.id === priority);
   if (priorityIndex > 0) choices.unshift(...choices.splice(priorityIndex, 1));
@@ -1675,34 +1683,359 @@ function renderChoices() {
     button.dataset.action = id;
     button.dataset.primary = String(index === 0);
     const title = node('span', '', 'action-top');
-    const costLabel = free ? 'noCost' : decision || detail === 'openingMuteDetail' ? 'oneMinuteClock' : cost === 1 ? 'oneActionClock' : 'actionClock';
+    const costLabel = id === 'rewindNow' ? 'rewindCost' : free ? 'noCost' : decision ? 'oneMinuteClock' : cost === 1 ? 'oneActionClock' : 'actionClock';
     title.append(node('strong', t(decision?.[0] ?? label)), node('small', t(costLabel, cost)));
-    const warning = ['handoffClueCost', 'finalClueCost', 'muteDeadlineDetail'].includes(detail);
-    button.append(title, node('span', t(decision?.[1] ?? detail), warning ? 'action-detail action-warning' : 'action-detail'));
-    if (!free && id !== 'swap' && r.elapsed + cost === CUE_TIME) {
+    button.append(title, node('span', t(decision?.[1] ?? detail), 'action-detail'));
+    if (!free && r.elapsed + cost === CUE_TIME) {
       button.append(node('span', t('actionStartsBroadcast'), 'action-deadline'));
     }
-    const needsConfirmation = detail === 'handoffClueCost';
-    if (needsConfirmation) button.setAttribute('aria-haspopup', 'dialog');
-    button.addEventListener('click', () => {
-      if (needsConfirmation) confirmInvestigation(label, run);
-      else chooseAction(run);
-    });
+    button.addEventListener('click', () => chooseAction(run));
     return button;
   }));
   const announce = actionButton('announce');
   if (announce && showingAnnouncementPrep(r)) announcementAction.append(announce);
-  const openingChoice = openingTurn() ? 'mute' : openingMicTest() ? 'schedule' : '';
-  if (openingChoice && openingAction) {
-    const button = actionButton(openingChoice);
-    if (button) {
-      button.setAttribute('aria-describedby', 'scene-line opening-record-copy');
-      openingAction.append(button);
+  const rewindNow = actionButton('rewindNow');
+  if (rewindNow) storyAction.append(rewindNow);
+}
+
+// ── 사건 조사: 어디를 살펴볼지, 원인이 무엇인지 학생이 스스로 고른다 ──
+const practiceMatched = () => game.compared || known('proof');
+const fileReady = () => known('proof') || (known('schedule') && game.compared);
+const theoryReady = (id) => id === 'file' ? fileReady() : known(PLACES[id === 'mic' ? 'mute' : 'hallVisit'].clue);
+const triedTheory = (id) => id !== 'file' && game.tried.includes(id);
+
+function resetCaseView() {
+  caseView = 'places';
+  caseHint = '';
+  hintStep = 0;
+  archiveNote = '';
+}
+
+function showCaseScene() {
+  revealPanel($('scene'));
+  $('game-title').focus({ preventScroll: true });
+}
+
+function openCaseView(view) {
+  stopAudio();
+  resetCaseView();
+  caseView = view;
+  render();
+  if (view === 'files') playAudio('queueQuestion');
+  $('choices-heading').tabIndex = -1;
+  $('choices-heading').focus({ preventScroll: true });
+  revealPanel($('choices'));
+}
+
+function lookAt(id) {
+  const place = PLACES[id];
+  const seen = known(place.clue);
+  resetCaseView();
+  const learnPlace = () => {
+    if (id === 'schedule') learnSchedule();
+    else learn(place.clue);
+    if (id === 'hallVisit') playAudio('door');
+  };
+  if (!seen) { step(place.message, learnPlace); return; }
+  // 이미 살펴본 곳은 수첩에 있으므로 시간을 쓰지 않고 다시 본다
+  stopAudio();
+  game.run.message = place.message;
+  save();
+  render();
+  showCaseScene();
+}
+
+function testTheory(id) {
+  const minutes = CUE_TIME - game.run.elapsed;
+  resetCaseView();
+  step(THEORIES[id].message, (run) => {
+    run.plan = id;
+    if (id === 'mic') run.mic = false;
+  }, '', minutes);
+}
+
+function airFile(id) {
+  if (id === 'morning') { testTheory('file'); return; }
+  const minutes = CUE_TIME - game.run.elapsed;
+  resetCaseView();
+  learn('proof');
+  record('logProof');
+  step('swapMessage', (run) => {
+    briefJiu(run);
+    run.queued = true;
+  }, '', minutes);
+}
+
+// 답이나 어긋난 시각을 짚지 않고, 살펴볼 곳과 들을 곳만 알려 준다
+function jiuHints() {
+  if (fileReady()) return ['hintCause'];
+  if (game.compared) return ['hintScheduleMore'];
+  if (known('practice')) return ['hintSound', 'hintSoundMore'];
+  if (known('schedule')) return ['hintArchive', 'hintScheduleRead'];
+  if (known('mic') || known('door')) return ['hintOtherWay', 'hintArchive'];
+  return ['hintEnd', 'hintPlaces'];
+}
+
+function caseButton(id, label, detail, cost, perform, disabled = false) {
+  const button = node('button', '', 'action');
+  button.type = 'button';
+  button.dataset.action = id;
+  button.disabled = disabled;
+  const title = node('span', '', 'action-top');
+  title.append(node('strong', t(label)), node('small', t(cost)));
+  button.append(title, node('span', detail, 'action-detail'));
+  button.addEventListener('click', perform);
+  return button;
+}
+
+function renderCaseBoard() {
+  const r = game.run;
+  const lastMinute = r.elapsed === CUE_TIME - 1;
+  const back = () => caseButton('caseBack', 'caseBack', t('caseBackDetail'), 'noCost', () => openCaseView('places'));
+  let cards;
+  if (caseView === 'files') {
+    text('choices-heading', 'filesHeading');
+    cards = ARCHIVE.filter(({ name }) => name === 'queueFileName').map(({ id, name, time }) => {
+      const failed = id === 'morning' && game.tried.includes('file');
+      return caseButton('air-' + id, name, t('fileSavedAt', time), failed ? 'fileTried' : 'airAtCue', () => airFile(id), failed);
+    });
+    cards.push(back());
+  } else if (caseView === 'theory') {
+    text('choices-heading', 'theoryHeading');
+    cards = ['mic', 'door', 'file'].map((id) => {
+      const { label, detail, check } = THEORIES[id];
+      const ready = theoryReady(id);
+      const tried = triedTheory(id);
+      const need = id === 'file' && known('schedule') && known('practice') ? t('theoryNeedMatch')
+        : t('theoryNeeds', id === 'file' ? ['schedule', 'practice'].filter((place) => !known(place)).map((place) => t(PLACES[place].label)).join(', ') : t(check));
+      return caseButton('theory-' + id, label, tried || ready ? t(detail) : need,
+        tried ? 'theoryTried' : ready ? 'testAtCue' : 'theoryLocked',
+        () => { if (id === 'file') openCaseView('files'); else testTheory(id); }, tried || !ready);
+    });
+    // 12:35에 시험할 원인이 하나도 없으면 막다른 길이 되지 않게 지켜볼 수 있다
+    if (lastMinute && cards.every((card) => card.disabled)) {
+      cards.push(caseButton('watch', 'watchLabel', t('watchDetail'), 'testAtCue', () => testTheory('watch')));
     }
-  } else if (openingInvestigation()) {
-    const next = primaryAction();
-    if (next && ['practice', 'check', 'swap'].includes(next.dataset.action)) storyAction.append(next);
+    cards.push(back());
+  } else {
+    text('choices-heading', lastMinute ? 'placesHeadingLast' : 'placesHeading');
+    cards = Object.entries(PLACES).map(([id, { clue, label, detail }]) => {
+      const seen = known(clue);
+      const button = caseButton(id, label, t(seen ? 'placeSeenDetail' : detail),
+        seen ? 'placeSeen' : lastMinute ? 'placeNoTime' : 'placeCost', () => lookAt(id), !seen && lastMinute);
+      button.dataset.seen = String(seen);
+      return button;
+    });
+    const think = caseButton('think', 'thinkLabel', t('thinkDetail'), 'noCost', () => openCaseView('theory'));
+    const hint = caseButton('hint', 'hintLabel', t('hintDetail'), 'noCost', () => {
+      const hints = jiuHints();
+      caseHint = hints[hintStep % hints.length];
+      hintStep += 1;
+      $('case-hint').textContent = t(caseHint);
+      revealPanel($('case-hint'));
+    });
+    const line = node('p', caseHint ? t(caseHint) : '', 'case-hint');
+    line.id = 'case-hint';
+    line.setAttribute('role', 'status');
+    cards.push(think, hint, line);
   }
+  $('actions').replaceChildren(...cards);
+}
+
+// 소리를 못 듣는 교실에서도 끝소리를 비교할 수 있는 그림
+function soundShape(shape) {
+  const drawing = node('span', '', 'sound-shape');
+  drawing.dataset.shape = shape;
+  drawing.setAttribute('aria-hidden', 'true');
+  const bars = { long: 22, thud: 0, taps: 9 }[shape];
+  for (let index = 0; index < bars; index += 1) {
+    const bar = node('i');
+    bar.style.height = 6 + ((index * 7) % 5) * 4 + 'px';
+    drawing.append(bar);
+  }
+  for (let index = 0; index < { long: 0, thud: 1, taps: 2 }[shape]; index += 1) drawing.append(node('b'));
+  return drawing;
+}
+
+function hear(clip, button) {
+  if (stopRecording(button) || game.quiet) return;
+  playAudio(clip, true, null, { button });
+}
+
+function listenButton(clip, label = 'caseListen') {
+  const button = node('button', t(game.quiet ? 'caseRead' : label), 'utility');
+  button.type = 'button';
+  button.addEventListener('click', () => hear(clip, button));
+  return button;
+}
+
+function scheduleTable() {
+  const table = node('table', '', 'cue-sheet');
+  const caption = node('caption', t('cueSheetTitle'));
+  const head = node('tr');
+  head.append(...['cueSheetTime', 'cueSheetSound', 'cueSheetSaved'].map((key) => {
+    const cell = node('th', t(key));
+    cell.scope = 'col';
+    return cell;
+  }));
+  const rows = [['12:30', 'cueSheetMusic', '11:58'], ['12:36', 'queueFileName', '08:41'], ['12:40', 'cueSheetWinner', '']].map(([time, name, saved]) => {
+    const row = node('tr');
+    row.append(node('td', time), node('td', t(name)), node('td', saved || t('cueSheetLive')));
+    return row;
+  });
+  const body = node('tbody');
+  body.append(...rows);
+  const top = node('thead');
+  top.append(head);
+  table.append(caption, top, body);
+  return table;
+}
+
+function chooseArchive(id) {
+  stopAudio();
+  if (id === 'morning') {
+    game.compared = true;
+    archiveNote = '';
+    save();
+  } else archiveNote = 'archiveDifferent';
+  render();
+  revealPanel($('case-detail'));
+  $('archive-note').focus({ preventScroll: true });
+}
+
+function archiveBoard() {
+  const board = node('div', '', 'archive');
+  const target = node('div', '', 'archive-target');
+  target.append(node('strong', t('archiveTarget')), soundShape('taps'), node('span', t('leakClip')), ...(game.quiet ? [] : [listenButton('leak')]));
+  const cards = node('ul', '', 'archive-files');
+  cards.append(...ARCHIVE.map(({ id, name, time, clip, caption, shape }) => {
+    const card = node('li');
+    const matched = game.compared && id === 'morning';
+    card.dataset.matched = String(matched);
+    const title = node('strong', t(name));
+    title.append(' ', node('small', t('fileSavedAt', time)));
+    const sound = node('div', '', 'archive-sound');
+    sound.append(soundShape(shape), node('span', t(caption)));
+    const same = node('button', t('archiveSame'), 'utility');
+    same.type = 'button';
+    same.dataset.archive = id;
+    same.addEventListener('click', () => chooseArchive(id));
+    const listen = listenButton(clip);
+    listen.dataset.archiveListen = id;
+    listen.setAttribute('aria-label', listen.textContent + ' · ' + t(name) + ' ' + time);
+    listen.addEventListener('click', () => {
+      archiveHeard.add(id);
+      sound.hidden = false;
+      same.hidden = game.compared;
+      if (game.quiet) {
+        listen.hidden = true;
+        (same.hidden ? $('archive-note') : same).focus({ preventScroll: true });
+      }
+    });
+    sound.hidden = !matched && !archiveHeard.has(id);
+    listen.hidden = game.quiet && !sound.hidden;
+    same.hidden = game.compared || !archiveHeard.has(id);
+    card.append(title, sound, listen, same);
+    return card;
+  }));
+  const note = node('p', t(game.compared ? 'archiveMatched' : archiveNote || 'archivePrompt'), 'archive-note');
+  note.id = 'archive-note';
+  note.tabIndex = -1;
+  note.setAttribute('role', 'status');
+  board.append(target, note, cards);
+  return board;
+}
+
+const casePlace = () => caseView === 'places' ? Object.values(PLACES).find(({ message }) => message === game.run.message) : null;
+
+function caseLine() {
+  if (caseView === 'files') return 'queueQuestion';
+  if (caseView === 'theory') return 'theoryScene';
+  const place = casePlace();
+  if (place) return place.message;
+  return game.loop === 1 ? 'caseStart' : game.loop === 2 ? 'remembered' : 'rememberedAgain';
+}
+
+function renderCaseDetail() {
+  const place = investigating() ? casePlace() : null;
+  caseDetail.hidden = !place || place === PLACES.mute;
+  if (caseDetail.hidden) { caseDetail.replaceChildren(); return; }
+  if (place === PLACES.schedule) caseDetail.replaceChildren(scheduleTable());
+  else if (place === PLACES.practice) caseDetail.replaceChildren(archiveBoard());
+  else {
+    const sound = node('div', '', 'archive-target');
+    sound.append(soundShape('thud'), node('span', t('doorClip')), ...(game.quiet ? [] : [listenButton('door')]));
+    caseDetail.replaceChildren(sound);
+  }
+}
+
+// ── 사건 보고서: 지우의 고백에 답하고, 파일 이름을 정하고, 학급에서 이야기할 질문으로 끝낸다 ──
+const reportDone = () => Boolean(game.report.reply && game.report.name);
+
+function reportChoice(label, perform) {
+  const button = node('button', t(label), 'utility');
+  button.type = 'button';
+  button.addEventListener('click', () => {
+    perform();
+    save();
+    render();
+    revealPanel(caseReport, true);
+    (caseReport.querySelector('.name-note') ?? caseReport.querySelector('[tabindex="-1"]'))?.focus({ preventScroll: true });
+  });
+  return button;
+}
+
+function renderCaseReport(show) {
+  caseReport.hidden = !show;
+  if (!show) { caseReport.replaceChildren(); return; }
+  const { reply, name } = game.report;
+  const heading = (key) => {
+    const title = node('h3', t(key));
+    title.tabIndex = -1;
+    return title;
+  };
+  const choices = (...buttons) => {
+    const row = node('div', '', 'report-choices');
+    row.append(...buttons);
+    return row;
+  };
+  if (!reply) {
+    caseReport.replaceChildren(heading('confessTitle'), node('p', t('confessLine')), node('p', t('confessSorry')),
+      node('p', t('replyPrompt'), 'report-prompt'),
+      choices(...Object.entries(REPLIES).map(([id, [label]]) => reportChoice(label, () => { game.report.reply = id; }))));
+    return;
+  }
+  if (!name) {
+    const note = node('p', nameNote ? t(FILE_NAMES[nameNote][1]) : t(REPLIES[reply][1]));
+    if (nameNote) {
+      note.className = 'name-note';
+      note.tabIndex = -1;
+    }
+    caseReport.replaceChildren(heading('nameTitle'), note, node('p', t('namePrompt'), 'report-prompt'),
+      choices(...Object.entries(FILE_NAMES).map(([id, [label]]) => reportChoice(label, () => {
+        nameNote = id;
+        if (id === 'time') game.report.name = id;
+      }))));
+    return;
+  }
+  const list = node('dl');
+  const tried = ['mic', 'door'].filter((id) => game.tried.includes(id)).map((id) => t(THEORIES[id].label));
+  for (const [label, line] of [['reportWhat', t('reportWhatLine')], ['reportWhy', t('reportWhyLine')], ['reportFix', t('reportFixLine')],
+    ...(tried.length ? [['reportTried', t('reportTriedLine', tried.join(', '))]] : []),
+    ['reportPromise', t('reportPromiseLine')]]) {
+    list.append(node('dt', t(label)), node('dd', line));
+  }
+  const talk = node('div', '', 'report-talk');
+  talk.append(node('h4', t('talkTitle')), node('p', t('talkQuestion')),
+    choices(...[['backup', 'talkTryBackup'], ['held', 'talkTryHeld']].map(([goal, label]) => {
+      const button = node('button', t(label) + (game.unlocked.includes(goal) ? ' ✓' : ''), 'utility');
+      button.type = 'button';
+      button.dataset.talkGoal = goal;
+      button.addEventListener('click', () => rewind(goal));
+      return button;
+    })));
+  const lead = nameNote === 'time' ? [node('p', t('nameTimeAnswer'))] : [];
+  caseReport.replaceChildren(heading('reportTitle'), ...lead, list, talk);
 }
 
 function monitorInfo() {
@@ -1950,23 +2283,6 @@ function renderRelayScore(published, replay) {
   if ($('relay-score-value').textContent !== value) $('relay-score-value').textContent = value;
 }
 
-function queueFilePair(liveQueue = false) {
-  const figure = node('figure', '', 'queue-files');
-  const files = node('dl');
-  const scheduled = liveQueue ? 'queueAirs' : 'queueScheduled';
-  for (const [status, label, savedAt] of [[scheduled, 'queueMorningTime', '08:41'], ['queueOther', 'queueNoonTime', '12:24']]) {
-    const group = node('div');
-    const details = node('dd');
-    const time = node('time', t(label));
-    time.dateTime = savedAt;
-    details.append(node('strong', t('queueFileName')), time);
-    group.append(node('dt', t(status)), details);
-    files.append(group);
-  }
-  figure.append(node('figcaption', t('queueScript')), files);
-  return figure;
-}
-
 function renderScene(live = liveEndingView()) {
   const r = game.run;
   const paused = endingScene?.paused;
@@ -1976,7 +2292,6 @@ function renderScene(live = liveEndingView()) {
   const pausedDialogue = relay && Boolean(incidentScene?.paused || checkpoint);
   $('journal-clock-note').hidden = pausedDialogue;
   $('journal-dialog-pause').hidden = !pausedDialogue;
-  $('investigation-dialog-pause').hidden = !pausedDialogue;
   document.body.dataset.relay = String(relay);
   $('relay-incident').hidden = !relay;
   $('relay-speaker').hidden = !relay;
@@ -1990,16 +2305,18 @@ function renderScene(live = liveEndingView()) {
     : announcementStandby || live?.standby ? 'announcementStandby'
     : questionStandby ? 'questionStandby' : relay && !incidentOnAir ? incidentScene || checkpoint ? 'broadcastStandby' : 'relayDecisionStandby'
       : !r.outcome && r.assigned && !r.handoffPending ? 'broadcastStandby' : '';
-  const leadIn = PRE_BROADCAST[r.elapsed];
+  const onCase = !live && investigating();
+  const leadIn = leadInCue();
   const waiting = r.message === 'advanceMessage' || r.message === 'hallAdvanceMessage';
   const showOrigin = monitorSelection === 'future' && Boolean(game.previous);
-  $('scene').dataset.room = r.room;
-  text('place', r.room);
-  const queueFiles = $('queue-files');
-  const inspectQueue = Boolean(queueFiles) && !live && !r.outcome && r.message === 'scheduleMessage';
-  if (queueFiles) queueFiles.hidden = !inspectQueue;
-  if (inspectQueue) queueFiles.replaceChildren(queueFilePair(r.elapsed < CUE_TIME));
-  const heading = live?.title ?? (r.outcome ? 'sceneAfterShow' : relay ? 'title' : inspectQueue ? 'scheduleClue'
+  const room = onCase && casePlace() === PLACES.hallVisit ? 'hall' : r.room;
+  $('scene').dataset.room = room;
+  text('place', room);
+  renderCaseDetail();
+  theoryResult.hidden = !relay || !r.plan;
+  if (!theoryResult.hidden) theoryResult.textContent = t(THEORIES[r.plan].result);
+  const heading = live?.title ?? (r.outcome ? 'sceneAfterShow' : relay ? 'title'
+    : onCase ? caseView === 'files' ? 'caseFilesTitle' : casePlace()?.title ?? 'caseTitle'
     : r.leaked ? r.assigned ? 'sceneBackup' : 'sceneAfterLeak'
       : r.elapsed >= CUE_TIME ? 'sceneFinalLive'
         : r.room === 'hall' ? 'sceneHallStandby' : 'sceneStudioStandby');
@@ -2008,9 +2325,7 @@ function renderScene(live = liveEndingView()) {
   $('scoreboard').textContent = scoreLine(published || replay ? r.outcome : '');
   $('public-score-pending').hidden = !r.checked || Boolean(r.outcome && (published || replay));
   if (relay) renderIncidentCaptions(checkpoint);
-  else if (openingTurn()) $('scene-line').textContent = t('present') + ' ' + t('opening');
-  else if (openingMicTest()) text('scene-line', 'openingMicReply');
-  else if (inspectQueue) text('scene-line', 'queueQuestion');
+  else if (onCase) text('scene-line', caseLine());
   else text('scene-line', paused ? 'endingPaused' : live ? live.line
     : r.outcome ? RESULT_SCENES[r.outcome].text : r.swapBriefPending ? 'swapBriefScene' : r.queued && r.elapsed === CUE_TIME ? 'questionClip'
       : leadIn && waiting ? leadIn.caption
@@ -2029,20 +2344,10 @@ function renderScene(live = liveEndingView()) {
     text('handoff-blue-state', 'roomState', t('classroomBlue'), t(r.handoffPending ? listening : 'handoffCardsDown'));
     text('handoff-yellow-state', 'roomState', t('classroomYellow'), t(r.handoffPending ? listening : 'handoffWaitingQuestion'));
   }
-  const showFastWait = canStartBackup(r) && r.log.some((entry) => entry.text === 'logFastWait');
+  const showFastWait = canStartBackup(r) && !r.plan && r.log.some((entry) => entry.text === 'logFastWait');
   $('fast-wait-summary')?.toggleAttribute('hidden', !showFastWait);
-  $('pre-broadcast-line').hidden = !leadIn || waiting || inspectQueue || r.message === 'teacherEnvelopeReply';
+  $('pre-broadcast-line').hidden = !leadIn || waiting || (onCase && caseView !== 'places') || r.message === 'teacherEnvelopeReply';
   if (!$('pre-broadcast-line').hidden) text('pre-broadcast-line', leadIn.caption);
-  const bulletin = $('queue-bulletin');
-  if (bulletin) {
-    bulletin.hidden = !inspectQueue || !leadIn;
-    if (bulletin.hidden || bulletin.dataset.cue !== leadIn.caption) bulletin.open = false;
-    if (!bulletin.hidden) {
-      bulletin.dataset.cue = leadIn.caption;
-      text('queue-bulletin-label', leadIn.clip === 'teacherCue' ? 'queueHallNews' : 'queueClassNews');
-      text('queue-bulletin-copy', leadIn.caption);
-    }
-  }
   const onAir = !replay && !standbyLabel && (Boolean(live && !published) || r.handoffPending || (!r.outcome && !r.assigned));
   $('air-label').dataset.held = String(!onAir);
   $('air-label').dataset.mode = replay ? 'replay' : standbyLabel ? 'standby' : onAir ? 'live' : 'off';
@@ -2062,11 +2367,7 @@ function renderScene(live = liveEndingView()) {
     : r.leaked ? 'consoleAccident' : pendingQuestion ? 'questionDeliveryStatus' : r.elapsed >= CUE_TIME ? 'consoleClean' : 'consoleReady'));
   text('mic-status', micState);
   if (relay) {
-    const hasOriginal = known('practice');
     text('relay-mic', 'relayMic', t(r.leakMicOff ? 'off' : 'open'));
-    $('relay-compare').dataset.needsOriginal = String(!hasOriginal);
-    text('relay-compare-label', hasOriginal ? 'relayCompare' : 'relayListen');
-    text('relay-compare-readiness', known('proof') ? 'relayProofReady' : hasOriginal ? 'relayCanCompare' : 'relayNeedsOriginal');
   }
   text('file-status', file);
   text('headphone-status', announcementStandby ? 'announcementTalkback' : 'private');
@@ -2079,12 +2380,7 @@ function renderScene(live = liveEndingView()) {
       : lastBackupChance(r) ? 'finalBackupTitle' : missedBackup(r) ? 'lateTight' : r.assigned ? 'cueHeld'
         : r.leaked ? r.leakMicOff ? 'cueOff' : 'cueOn'
           : r.queued ? r.swapBriefPending ? 'cueSwapped' : pendingQuestion ? 'questionDeliveryCue' : r.elapsed >= CUE_TIME ? 'questionDeliveredCue' : 'cueSwapped' : 'cuePending'), clock(r.elapsed));
-  const openingRecord = openingTurn();
-  const micTest = openingMicTest();
-  $('opening-record').hidden = !openingRecord && !micTest;
-  text('opening-record-copy', micTest ? 'openingMicResult' : 'openingRecord');
-  const monitorSlot = openingRecord ? $('opening-monitor') ?? $('opening-record') : $('console-monitor');
-  if ($('monitor-controls').parentElement !== monitorSlot) monitorSlot.append($('monitor-controls'));
+  if ($('monitor-controls').parentElement !== $('console-monitor')) $('console-monitor').append($('monitor-controls'));
   const monitor = $('monitor');
   if (relay && monitor.parentElement !== $('relay-replay-slot')) $('relay-replay-slot').append(monitor);
   if (!relay && monitor.parentElement !== $('monitor-controls')) $('monitor-controls').prepend(monitor);
@@ -2094,7 +2390,7 @@ function renderScene(live = liveEndingView()) {
     : checkpoint ? incidentRestoreFailed ? 'relayRestoreRetry' : 'relayResume'
       : incidentScene?.paused ? 'relayResume' : relayPlaying ? 'relayPause' : 'relayReplay';
   if (manualRecording?.button !== monitor) {
-    text('monitor-label', relay ? relayMonitor : openingRecord ? 'openingRecordListen' : monitorInfo()[0]);
+    text('monitor-label', relay ? relayMonitor : monitorInfo()[0]);
     monitor.querySelector('.play-symbol').textContent = relayPlaying ? 'Ⅱ' : '▶';
   }
   $('relay-restart').hidden = !relay || !(incidentScene || checkpoint);
@@ -2104,20 +2400,14 @@ function renderScene(live = liveEndingView()) {
     const { speaker } = INCIDENT_BEATS.find((beat) => beat.phase === previous.phase);
     text('relay-previous-position', 'relayPreviousPosition', t(speaker), playbackTime(previous.seconds));
   }
-  if (openingRecord) $('monitor').setAttribute('aria-describedby', 'opening-record-copy');
-  else if (pausedDialogue) $('monitor').setAttribute('aria-describedby', 'relay-feed-label');
+  if (pausedDialogue) $('monitor').setAttribute('aria-describedby', 'relay-feed-label');
   else $('monitor').removeAttribute('aria-describedby');
   $('monitor').disabled = Boolean(live || r.swapBriefPending || r.handoffPending || restoring);
   $('replay-incident').hidden = Boolean(live || r.outcome !== 'backup');
-  $('incident-compare').hidden = Boolean(relay || live || monitorSelection !== 'incidentTranscript');
   $('monitor-caption').hidden = !monitorSelection;
   if (monitorSelection) text('monitor-caption', monitorSelection);
   $('monitor-origin').hidden = !showOrigin;
   if (showOrigin) text('monitor-origin', 'monitorPrevious', clock(game.previous.minute), t(game.previous.text));
-  const canSaveExcerpt = monitorSelection === 'future' && !known('leak');
-  $('excerpt-prompt').hidden = !canSaveExcerpt;
-  $('save-excerpt').hidden = !canSaveExcerpt;
-  $('excerpt-compare').hidden = monitorSelection !== 'excerptSaved' || !known('practice');
 }
 
 function logRows(container) {
@@ -2128,13 +2418,13 @@ function logRows(container) {
   }));
 }
 
-const epilogueUnlocked = () => game.unlocked.length === Object.keys(ENDINGS).length;
+const epilogueUnlocked = () => game.unlocked.includes('clean');
 const epilogueLabel = () => game.epilogueProgress === 'archive' ? 'epilogueResume'
   : game.epilogueSeen ? 'epilogueReplay' : 'epilogueOpen';
 
 function renderGoals() {
   const run = game.run;
-  const show = game.loop > 1 && run.elapsed === 0 && !run.outcome;
+  const show = game.loop > 1 && run.elapsed === 0 && !run.outcome && game.unlocked.includes('clean');
   $('loop-goals').hidden = !show;
   if (!show) return;
   const recommended = recommendedGoal();
@@ -2153,33 +2443,6 @@ function renderGoals() {
   if (recommended) text('goal-recommended', 'goalRecommended', $('goal-' + recommended).textContent);
 }
 
-function renderPreventionPlan() {
-  const show = showingPreventionPlan();
-  const onTime = game.run.elapsed <= CUE_TIME - 2;
-  const short = preventionIsShort();
-  const queueWarning = short && lateQueueInspection();
-  const plan = $('prevention-plan');
-  const home = $(queueWarning ? 'queue-prevention' : mobileClock.matches ? 'mobile-status' : 'prevention-home');
-  if (plan.parentElement !== home) home.append(plan);
-  plan.hidden = !show;
-  plan.dataset.short = String(short);
-  plan.dataset.first = String(game.loop === 1);
-  $('prevention-warning').hidden = !short;
-  if (show) text('prevention-deadline', queueWarning ? 'queueLastAction' : short ? onTime ? 'preventionShort' : 'preventionLate' : 'preventionDeadline');
-  $('prevention-backup-hint').hidden = queueWarning;
-  if (queueWarning) text('prevention-budget', known('practice') ? 'queueBackupTime' : 'queueSaveOriginal');
-  else if (short) text('prevention-budget', 'preventionBudget', CUE_TIME - game.run.elapsed, preventionActionCount());
-  for (const id of ['schedule', 'practice']) {
-    const slot = $('prevention-' + id + '-action');
-    const choice = show && onTime && !short ? $('actions').querySelector(`[data-action="${id}"]`) : null;
-    slot.replaceChildren(...(choice ? [choice] : []));
-    if (!show) continue;
-    const status = $('prevention-' + id + '-status');
-    status.dataset.found = String(known(id));
-    text(status.id, known(id) ? 'preventionChecked' : 'preventionPending');
-  }
-}
-
 function renderAnnouncementCheck() {
   const r = game.run;
   const open = showingAnnouncementPrep(r);
@@ -2187,6 +2450,9 @@ function renderAnnouncementCheck() {
   $('backup-announce').hidden = endingScene?.beat !== 'winnerReady';
   document.body.dataset.announcement = String(open);
   if (!open) return;
+  // 채점이 끝나면 사고 방송의 ‘3번’이 무엇이었는지 밝혀진다
+  answerPayoff.hidden = game.run.outcome === 'backup';
+  answerPayoff.textContent = t('checkAnswersMessage');
   const confirmed = r.announcementReady || endingScene?.beat === 'winnerReady';
   const signals = confirmed ? 2 : announcementSignal;
   $('announcement-check').dataset.signal = String(signals);
@@ -2201,12 +2467,9 @@ function renderAnnouncementCheck() {
 function endingExperiment(run) {
   const remaining = missingEndingGoals();
   const repair = endingFor(run).next;
+  // 원인을 아직 못 찾았으면 그것부터, 찾은 뒤에는 남은 수습 방법을 권한다
+  if (remaining.includes('clean')) return { goal: 'clean', tip: known('proof') || game.tried.includes('file') ? 'turnTryRightFile' : 'turnTryClean' };
   const goal = repair && remaining.includes('backup') ? 'backup' : remaining[0] ?? '';
-  if (goal === 'clean') {
-    const tip = !known('practice') ? 'turnTryOriginal' : !known('schedule') ? 'turnTryQueue'
-      : !known('proof') ? 'turnTryCompare' : 'turnTrySwap';
-    return { goal, tip };
-  }
   if (goal === 'backup') return { goal, tip: repair === 'rewindAirtimeHint' ? 'turnTryEnvelope' : 'turnTryHandoff' };
   return { goal, tip: goal === 'held' ? 'turnTryHeld' : 'turnTryEpilogue' };
 }
@@ -2215,6 +2478,7 @@ function renderEnding(live) {
   const r = game.run;
   $('ending').hidden = !r.outcome || endingScene?.beat === 'winnerReady';
   if (!r.outcome) return;
+  const solved = !live && r.outcome === 'clean';
   const paused = Boolean(endingScene?.paused);
   const replay = Boolean(endingScene?.replay);
   $('ending').dataset.beat = endingScene?.beat ?? 'result';
@@ -2249,8 +2513,11 @@ function renderEnding(live) {
   }
   $('replay-return').hidden = !replay;
   $('replay-announcement').hidden = Boolean(live) || !WINNER_ANNOUNCEMENTS[r.outcome];
-  $('ending-turn-review').hidden = Boolean(live);
-  $('ending-epilogue').hidden = Boolean(live) || !epilogueUnlocked();
+  renderCaseReport(solved);
+  $('ending-turn-review').hidden = Boolean(live) || solved;
+  $('rewind').classList.toggle('primary', !solved);
+  $('rewind').classList.toggle('utility', solved);
+  $('ending-epilogue').hidden = Boolean(live) || !epilogueUnlocked() || (solved && !reportDone());
   text('ending-epilogue', epilogueLabel());
   $('ending-actions').hidden = paused || Boolean(live && !live.skip && !showingBackupOptions && !replay);
   $('ending-on-air').hidden = paused || !live || live.mic === 'off';
@@ -2263,7 +2530,7 @@ function renderEnding(live) {
   const decision = $('hold-decision');
   if (decision) decision.hidden = true;
   const reactions = WINNER_REACTIONS[r.outcome];
-  $('winner-reactions').hidden = paused || !reactions || Boolean(live && !live.published);
+  $('winner-reactions').hidden = paused || !reactions || solved || Boolean(live && !live.published);
   if (reactions && !$('winner-reactions').hidden) {
     const { winner, winningLine, otherLine } = reactions;
     const other = winner === 'blue' ? 'yellow' : 'blue';
@@ -2291,7 +2558,7 @@ function renderEnding(live) {
     decision.textContent = t(ending.decision);
     decision.hidden = false;
   }
-  $('ending-caption').hidden = false;
+  $('ending-caption').hidden = solved;
   if (r.outcome === 'backup') text('ending-category', 'backupResultLabel', scoreLine('backup'));
   else text('ending-category', 'endingLabel');
   text('ending-count', 'endingCount', game.unlocked.length);
@@ -2305,7 +2572,8 @@ function renderEnding(live) {
   const experiment = endingExperiment(r);
   text('ending-experiment', experiment.tip);
   const remaining = [experiment.goal, ...missingEndingGoals().filter((goal) => goal !== experiment.goal)].filter(Boolean);
-  if (epilogueUnlocked()) text('ending-next', 'endAll');
+  $('ending-next').hidden = solved;
+  if (!missingEndingGoals().length) text('ending-next', 'endAll');
   else {
     const labels = remaining.map((id) => t(LOOP_GOALS[id].endingLabel)).join(', ');
     text('ending-next', 'turnRemaining', labels);
@@ -2316,7 +2584,9 @@ function renderEnding(live) {
         button.dataset.endingGoal = id;
         return button;
       }));
-      $('ending-routes-panel').hidden = false;
+      $('ending-routes-panel').hidden = solved;
+      const unlockHint = document.querySelector('[data-t="endingUnlockHint"]');
+      if (unlockHint) unlockHint.hidden = epilogueUnlocked();
     }
   }
 }
@@ -2348,11 +2618,11 @@ function renderQuizGuide() {
   const r = game.run;
   const timeline = $('rewind-timeline');
   const steps = $('quiz-steps');
-  timeline.hidden = r.elapsed !== 0 || Boolean(r.outcome);
+  timeline.hidden = r.elapsed !== 0 || Boolean(r.outcome) || investigating();
   if (!timeline.hidden) {
     const goal = activeGoal();
     $('rewind-backup-cutoff').hidden = goal !== 'backup';
-    text('rewind-cue-label', goal === 'backup' ? 'rewindHandoff' : goal === 'held' ? 'rewindLeak' : 'rewindDeadline');
+    text('rewind-cue-label', goal === 'backup' ? 'rewindHandoff' : 'rewindLeak');
   }
   $('track').hidden = !timeline.hidden;
   const backupAvailable = r.assigned ? (r.handoffPending || r.backup || r.elapsed <= CUE_TIME + 1) : !missedBackup(r);
@@ -2368,14 +2638,6 @@ function renderQuizGuide() {
     if (!r.assigned && id !== 'handoff') next = 'stepHandoff';
     else if (id === 'getBackup') next = 'returnStudio';
     else if (id === 'returnStudio') next = 'stepBackupAir';
-  } else if (!r.outcome && consideringPrevention() && !preventionIsShort()) {
-    labels = ['stepQueue', 'stepMatch', 'stepSwap'];
-    current = !known('schedule') ? 0 : known('proof') ? 2 : 1;
-    if (id === 'mute') next = known('schedule') && !known('practice') ? 'stepOriginal' : labels[current];
-    else if (id === 'schedule' && !known('practice')) next = 'stepOriginal';
-    else if (id === 'practice' || id === 'findExcerpt') next = 'stepMatch';
-    else if (id === 'check') next = 'stepLeakSource';
-    else if (id === 'swap') next = 'stepQuestion';
   } else if (!r.outcome && r.queued) {
     labels = ['stepQuestion', 'stepGrade', 'stepWinner'];
     current = r.checked ? 2 : r.questionDelivered ? 1 : 0;
@@ -2424,10 +2686,10 @@ function renderClock(minute, live, classrooms) {
   else if (awaitingQuestion(r)) text('budget', 'clockQuestionLive');
   else if (minute < CUE_TIME) {
     const untilBroadcast = CUE_TIME - minute;
-    const goal = activeGoal();
-    const prevent = !r.queued && goal !== 'backup' && goal !== 'held';
-    text('budget', prevent ? 'fileDeadline' : 'leakDeadline', t(untilBroadcast === 1 ? 'one' : 'actionCount', untilBroadcast));
-  } else if (canStartBackup(r) || r.assigned) {
+    if (investigating()) text('budget', 'fileDeadline', untilBroadcast);
+    else text('budget', 'leakDeadline', t(untilBroadcast === 1 ? 'one' : 'actionCount', untilBroadcast));
+  } else if (suggestsRewind(r)) text('budget', 'budgetLeaked');
+  else if (canStartBackup(r) || r.assigned) {
     text('budget', 'backupDeadlineClock', t(remaining === 1 ? 'one' : 'actionCount', remaining));
   } else text('budget', remaining === 1 ? 'budgetOne' : 'budget', remaining);
 }
@@ -2447,12 +2709,11 @@ function renderMobileControls(focused) {
   const otherButton = $('other-actions-open');
   const guidedMenu = $('guided-other-actions');
   const desktopGuide = !mobileClock.matches && actions.childElementCount > 0
-    && Boolean($('opening-action').children.length || $('guided-action').children.length);
+    && Boolean($('guided-action').children.length);
   guidedMenu.hidden = !desktopGuide;
   if (!desktopGuide) guidedMenu.open = false;
   // 큰 화면: '다른 행동'을 장면 카드 안 대표 행동 바로 아래에 둔다
-  const guideHost = $('guided-action').children.length ? $('guided-action') : $('opening-action');
-  if (desktopGuide) { if (guideHost.nextElementSibling !== guidedMenu) guideHost.after(guidedMenu); }
+  if (desktopGuide) { if ($('guided-action').nextElementSibling !== guidedMenu) $('guided-action').after(guidedMenu); }
   else if (guidedMenu.parentElement !== $('choices')) $('actions-home').after(guidedMenu);
   $('choices').dataset.guided = String(desktopGuide);
   const actionsSlot = $(mobileClock.matches && otherActions?.open ? 'other-actions-list'
@@ -2479,17 +2740,12 @@ function renderMobileControls(focused) {
     if (endingScene.paused) layout = 'split';
     if (!inWinnerBroadcast(endingScene)) controls.push(visible('ending-skip'));
   } else if (r.outcome) controls = [visible('ending-routes') ?? visible('ending-epilogue')];
+  else if (investigating()) controls = [];
   else {
-    const saveExcerpt = visible('save-excerpt');
-    const compare = visible('excerpt-compare');
-    if (compare) controls = [compare];
-    else if (saveExcerpt) {
-      controls = [saveExcerpt, primary?.dataset.action === 'findExcerpt' ? null : primary];
-      layout = 'split';
-    } else if (canStartBackup(r) || lastBackupChance(r)) {
+    if (primary?.dataset.action !== 'rewindNow' && (canStartBackup(r) || lastBackupChance(r))) {
       controls = [primary, actionButton(primary?.dataset.action === 'hold' ? 'handoff' : 'hold')];
       layout = 'decision';
-    } else if (!primary?.closest('#announcement-check, #prevention-plan')) controls = [primary];
+    } else if (!primary?.closest('#announcement-check')) controls = [primary];
   }
   const primaryActions = $('mobile-primary-actions') ?? mobileActions;
   for (const control of controls.filter(Boolean)) {
@@ -2498,7 +2754,7 @@ function renderMobileControls(focused) {
     dockedControls.push({ control, anchor });
     primaryActions.append(control);
   }
-  const hasOtherActions = Boolean(otherActions && actions.childElementCount);
+  const hasOtherActions = Boolean(otherActions && actions.childElementCount) && !investigating();
   if (otherButton) otherButton.hidden = !hasOtherActions;
   if (!hasOtherActions && otherActions?.open) otherActions.close('stage');
   mobileActions.hidden = !dockedControls.length && !hasOtherActions;
@@ -2523,6 +2779,9 @@ function render() {
   const wasRelay = document.body.dataset.relay === 'true';
   restoreMobileControls();
   const r = game.run;
+  document.body.dataset.investigating = String(investigating());
+  document.body.dataset.leakAgain = String(suggestsRewind(r));
+  document.body.dataset.solved = String(r.outcome === 'clean' && !endingScene);
   const live = liveEndingView();
   const classrooms = classroomView();
   const minute = endingScene?.minute ?? r.elapsed;
@@ -2531,9 +2790,8 @@ function render() {
   text('mission', live?.title ?? (gradingQuiz() ? 'missionGrade' : mission()));
   $('memory').hidden = !game.previous;
   if (game.previous) text('memory', 'previous', clock(game.previous.minute), t(game.previous.text));
-  const hint = { logBackupClosed: 'rewindBackupHint', logBackupAirtimeMissed: 'rewindAirtimeHint', logMicCheckRewind: 'rewindMicHint' }[game.previous?.text];
-  const hintGoal = game.previous?.text === 'logMicCheckRewind' ? 'clean' : 'backup';
-  $('rewind-hint').hidden = !hint || r.elapsed !== 0 || Boolean(r.goal && r.goal !== hintGoal);
+  const hint = { logBackupClosed: 'rewindBackupHint', logBackupAirtimeMissed: 'rewindAirtimeHint' }[game.previous?.text];
+  $('rewind-hint').hidden = !hint || r.elapsed !== 0 || activeGoal() !== 'backup';
   if (hint) text('rewind-hint', hint);
   $('journal-count').textContent = game.known.length;
   $('track').replaceChildren(...Array.from({ length: LIMIT }, (_, i) =>
@@ -2552,7 +2810,7 @@ function render() {
   $('journal-open').disabled = Boolean(live || r.handoffPending);
   $('replay-intro').disabled = Boolean(live || r.handoffPending);
   $('menu-ending-records').hidden = !game.unlocked.length || Boolean(live || r.handoffPending);
-  $('menu-epilogue').hidden = !epilogueUnlocked() || Boolean(live) || (!r.outcome && r.elapsed !== 0);
+  $('menu-epilogue').hidden = !epilogueUnlocked() || (r.outcome === 'clean' && !reportDone()) || Boolean(live) || (!r.outcome && r.elapsed !== 0);
   text('menu-epilogue', epilogueLabel());
   renderSound();
   renderScene(live);
@@ -2562,7 +2820,6 @@ function render() {
   renderAnswers();
   renderAnnouncementCheck();
   renderChoices();
-  renderPreventionPlan();
   renderBackupRoute();
   renderQuizGuide();
   renderEnding(live);
@@ -2573,12 +2830,12 @@ function render() {
 }
 
 function leakRecordingCopy() {
-  if (game.run.leaked) return { title: 'leakClueThisRun', shortTitle: 'compareLeakThisRun', fact: 'leakFactThisRun' };
+  if (game.run.leaked) return { title: 'leakClueThisRun', fact: 'leakFactThisRun' };
   if (game.leakOrigin === 'future') return {
-    title: 'leakClueFuture', shortTitle: 'compareLeakFuture', fact: game.run.queued ? 'leakFactPrevented' : 'leakFactFuture',
+    title: 'leakClueFuture', fact: game.run.queued ? 'leakFactPrevented' : 'leakFactFuture',
   };
-  if (game.leakOrigin === 'rewound') return { title: 'leakClueRewound', shortTitle: 'compareLeakRewound', fact: 'leakFactRewound' };
-  return { title: 'leakClue', shortTitle: 'compareLeak', fact: 'leakFact' };
+  if (game.leakOrigin === 'rewound') return { title: 'leakClueRewound', fact: 'leakFactRewound' };
+  return { title: 'leakClue', fact: 'leakFact' };
 }
 
 function showJournalCaption(track, cue) {
@@ -2817,10 +3074,12 @@ function renderJournal() {
   $('journal-close').setAttribute('aria-label', t(atLeak ? 'relayBackDecision' : 'close'));
   $('journal-clues').replaceChildren(...game.known.map((id) => {
     const clue = CLUES[id];
-    const { title, fact } = id === 'leak' ? leak : clue;
+    // 같은 소리인지 아직 확인하지 않은 녹음은 무엇인지 미리 알려 주지 않는다
+    const unsure = id === 'practice' && !practiceMatched();
+    const { title, fact } = id === 'leak' ? leak : unsure ? { title: 'archiveClue', fact: 'archiveFact' } : clue;
     const item = node('li');
-    item.append(node('h3', t(title)), id === 'schedule' ? queueFilePair() : node('p', t(fact)));
-    if (clue.clip) {
+    item.append(node('h3', t(title)), id === 'schedule' ? scheduleTable() : node('p', t(fact)));
+    if (clue.clip && !unsure) {
       const listen = cluePlayback(clue, title, 'audioReplay');
       listen.dataset.clip = id;
       item.append(listen);
@@ -2829,7 +3088,7 @@ function renderJournal() {
   }));
   const options = $('compare-options');
   const recordings = $('recording-pair');
-  const available = RECORDINGS.filter(known);
+  const available = RECORDINGS.filter((id) => known(id) && (id !== 'practice' || practiceMatched()));
   options.replaceChildren(...available.map((id) => {
     const sample = node('div', '', 'recording-sample');
     sample.id = id + '-sample';
@@ -2849,178 +3108,13 @@ function renderJournal() {
       // 위에서 고른 녹음을 아래 자막 칸에도 바로 올려 둔다 (재생은 누를 때)
       selectJournalRecording($('recording-full'));
     });
-    const button = node('button', '', 'utility');
-    button.type = 'button';
-    button.dataset.recording = id;
-    button.addEventListener('click', () => toggleComparisonRecording(id));
-    sample.append(source, button);
+    sample.append(source);
     return sample;
   }));
   const lastSource = recordingForClip(game.journalLastClip);
   renderRecordingTransport(available.includes(recordingSource) ? recordingSource
     : available.includes(lastSource) ? lastSource : available[0]);
-  const listenOnly = known('leak') && !known('practice');
-  $('recording-missing').hidden = !listenOnly;
-  text('recording-missing', atLeak ? 'relayMissingOriginal' : 'recordingMissing');
-  text('compare-title', listenOnly ? 'relayListenTitle' : 'compareTitle');
   recordings.hidden = !available.length;
-  renderComparison();
-}
-const matchingSelection = () => selected.size === MATCHING_RECORDINGS.length && MATCHING_RECORDINGS.every((id) => selected.has(id));
-const canConnectComparison = () => !replacementRecording && game.compared && matchingSelection()
-  && !known('proof') && known('mic') && known('schedule');
-
-function setReplacementRecording(next) {
-  if (replacementRecording === next) return;
-  if (replacementRecording) {
-    clearJournalPlayback();
-    text('journal-caption-source', 'journalCaptionTitle');
-    text('journal-caption-text', next ? 'recordingCandidatePrompt' : 'journalCaptionPrompt');
-    if (next) renderRecordingTransport(next);
-  }
-  replacementRecording = next;
-}
-
-function toggleComparisonRecording(id) {
-  if (replacementRecording && selected.has(id)) {
-    replaceComparisonRecording(id, replacementRecording);
-    return;
-  }
-  if (selected.has(id)) selected.delete(id);
-  else if (selected.size === 2) {
-    setReplacementRecording(id);
-    renderComparison();
-    $('compare-replace-options').querySelector('button')?.focus({ preventScroll: true });
-    return;
-  } else selected.add(id);
-  refreshComparisonSelection();
-}
-
-function replaceComparisonRecording(target, replacement) {
-  if (!selected.has(target) || selected.has(replacement) || !RECORDINGS.includes(replacement) || !known(replacement)) return;
-  const pair = [...selected].map((id) => id === target ? replacement : id);
-  selected.clear();
-  for (const id of pair) selected.add(id);
-  refreshComparisonSelection();
-  $('compare').focus({ preventScroll: true });
-}
-
-function refreshComparisonSelection() {
-  setReplacementRecording(null);
-  if (game.compared || comparisonFeedback) comparisonFeedback = 'pairChanged';
-  if (game.compared) {
-    game.compared = false;
-    save();
-  }
-  selectedSource = '';
-  renderComparison();
-}
-
-function renderComparisonSelection(canSelect, shortTitle, recordingTitle) {
-  const replacing = canSelect && Boolean(replacementRecording);
-  $('journal-compare-actions').hidden = !canSelect;
-  $('compare-selection-summary').hidden = replacing;
-  $('compare-replace').hidden = !replacing;
-  $('compare').hidden = replacing;
-  $('compare').disabled = !canSelect || replacing || selected.size !== 2;
-  text('compare-selected-count', 'compareSelectedCount', selected.size);
-  $('compare-selected-pair').replaceChildren(...[...selected].map((id) => node('li', shortTitle(id))));
-  if (!replacing) return;
-  const replacement = replacementRecording;
-  text('compare-replace-target', 'recordingReplaceTarget', shortTitle(replacement));
-  $('compare-replace-audio').replaceChildren(
-    cluePlayback(RECORDING_TAILS[replacement], recordingTitle(replacement), 'recordingCandidateTail'));
-  $('compare-replace-options').replaceChildren(...[...selected].map((id) => {
-    const button = node('button', shortTitle(id), 'utility');
-    button.type = 'button';
-    button.dataset.replaceRecording = id;
-    button.setAttribute('aria-label', t('recordingReplaceSlot', shortTitle(id)));
-    button.addEventListener('click', () => replaceComparisonRecording(id, replacement));
-    return button;
-  }));
-}
-
-function renderComparison() {
-  const r = game.run;
-  const atLeak = canStartBackup(r);
-  const needsOriginal = !known('practice');
-  const needsQueue = !known('schedule');
-  const proven = known('proof');
-  const canSelect = !needsOriginal && !proven && RECORDINGS.filter(known).length >= 2;
-  const compared = game.compared && matchingSelection();
-  for (const button of $('compare-options').querySelectorAll('[data-recording]')) {
-    const id = button.dataset.recording;
-    const included = selected.has(id);
-    button.setAttribute('aria-pressed', String(included));
-    const title = t(RECORDING_LABELS[id]);
-    const swapSlot = included && replacementRecording;
-    button.setAttribute('aria-label', swapSlot ? t('recordingReplaceSlot', title)
-      : t(included ? 'recordingSelected' : 'recordingSelect') + ' · ' + title);
-    button.textContent = t(swapSlot ? 'recordingReplaceRow' : included ? 'recordingAddedShort' : 'recordingAddShort');
-    button.hidden = !canSelect;
-  }
-  $('compare-prompt')?.toggleAttribute('hidden', !canSelect);
-  $('compare-queue-note').hidden = needsQueue || proven;
-  $('proof-path')?.toggleAttribute('hidden', !proven);
-  $('journal-swap')?.toggleAttribute('hidden', !proven || !actionButton('swap'));
-  text('compare', comparisonFeedback === 'pairChanged' ? 'compareAgain' : 'compare');
-  const leak = leakRecordingCopy();
-  const shortTitle = (id) => t(id === 'leak' ? leak.shortTitle : CLUES[id].shortTitle);
-  const recordingTitle = (id) => id === 'leak' ? leak.title : CLUES[id].title;
-  if ($('compare-pair')) {
-    const showPair = compared && !proven || comparisonFeedback === 'pairNo';
-    $('compare-pair').hidden = !showPair;
-    if (showPair) text('compare-pair', 'comparedPair', ...[...selected].map(shortTitle));
-  }
-  renderComparisonSelection(canSelect, shortTitle, recordingTitle);
-  const readyToConnect = canConnectComparison();
-  $('source-choice').hidden = !readyToConnect;
-  $('compare-evidence').hidden = !readyToConnect && !proven;
-  for (const id of ['proof-taps-evidence', 'proof-files-evidence']) $(id)?.toggleAttribute('hidden', !proven);
-  text('source-prompt', r.leaked ? 'sourcePrompt' : 'sourcePromptFuture');
-  const micWasOff = r.leaked ? r.leakMicOff : !r.mic;
-  text('compare-mic-evidence', proven && game.proofMicOff ? 'proofMicOffEvidence'
-    : !proven && micWasOff ? 'compareMicOffEvidence' : 'compareMicIndependentEvidence');
-  $('connect').disabled = !readyToConnect || !selectedSource;
-  for (const button of $('source-choice').querySelectorAll('[data-source]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.source === selectedSource));
-  }
-  const proof = r.leaked ? 'pairConnectedThisRun' : r.queued ? 'pairConnectedPrevented' : 'pairConnected';
-  const micPrompt = r.elapsed === CUE_TIME - 1 ? 'pairNeedMicDeadline' : 'pairNeedMic';
-  const queuePrompt = atLeak ? 'pairNeedScheduleAtLeak' : 'pairNeedSchedule';
-  const feedback = comparisonFeedback || (proven ? proof : compared
-    ? needsQueue ? queuePrompt : !known('mic') ? micPrompt : 'pairYes' : '');
-  const showInference = Boolean(feedback) && r.elapsed < CUE_TIME && !r.queued && !r.outcome
-    && known('mic') && !needsQueue && !needsOriginal;
-  $('compare-inference').hidden = !showInference;
-  if (showInference) text('compare-inference', proven ? 'inferenceSwap' : compared ? 'inferenceSource' : 'inferenceMatch');
-  const showGuide = atLeak && !proven && (needsOriginal || (compared && needsQueue));
-  $('relay-journal-guide').hidden = !showGuide;
-  if (showGuide) {
-    text('relay-next-plan', needsOriginal ? (needsQueue ? 'relayNextBoth' : 'relayNextOriginal') : 'relayNextQueue');
-  }
-  $('compare-result').hidden = !feedback && !showGuide;
-  $('compare-decision')?.toggleAttribute('hidden', feedback !== 'pairNeedMicDeadline');
-  $('compare-feedback').hidden = !feedback;
-  text('compare-feedback', feedback);
-  const wrongPair = feedback === 'pairNo';
-  const alternatives = RECORDINGS.filter((id) => known(id) && !selected.has(id));
-  $('compare-relisten').hidden = !wrongPair;
-  $('compare-relisten').replaceChildren(...(wrongPair ? [...selected].map((id) => {
-    const item = node('div');
-    item.append(node('p', shortTitle(id)), cluePlayback(RECORDING_TAILS[id], recordingTitle(id), 'recordingTailListen'));
-    if (alternatives.length) {
-      const replace = node('select', '', 'utility');
-      replace.setAttribute('aria-label', t('recordingReplaceLabel', t(RECORDING_LABELS[id])));
-      const prompt = new Option(t('recordingReplacePrompt'), '');
-      prompt.disabled = true;
-      replace.append(prompt, ...alternatives.map((source) => new Option(t(RECORDING_LABELS[source]), source)));
-      replace.value = '';
-      replace.addEventListener('change', () => replaceComparisonRecording(id, replace.value));
-      item.append(replace);
-    }
-    return item;
-  }) : []));
 }
 function openJournal() {
   clearJournalPlayback();
@@ -3028,10 +3122,6 @@ function openJournal() {
   text('journal-caption-source', 'journalCaptionTitle');
   text('journal-caption-text', 'journalCaptionPrompt');
   journalOpener = document.activeElement;
-  journalHadProof = known('proof');
-  comparisonFeedback = '';
-  selectedSource = '';
-  replacementRecording = null;
   recordingSource = null;
   $('recording-tail-text').hidden = true;
   $('recording-transcript').setAttribute('aria-expanded', 'false');
@@ -3046,77 +3136,15 @@ function openJournal() {
   if (!journalTrack && $('recording-full')) selectJournalRecording($('recording-full'));
   $('journal').querySelector('.dialog-body').scrollTop = 0;
 }
-$('compare-replace-cancel').addEventListener('click', () => {
-  setReplacementRecording(null);
-  renderComparison();
-  $('compare').focus({ preventScroll: true });
-});
-for (const id of ['relay-compare', 'incident-compare', 'excerpt-compare']) {
-  $(id).addEventListener('click', () => {
-    openJournal();
-    const title = $('compare-title');
-    if (id === 'relay-compare') title.scrollIntoView({ block: 'start' });
-    title.focus({ preventScroll: id === 'relay-compare' });
-  });
-}
-$('compare').addEventListener('click', () => {
-  if (replacementRecording || selected.size !== 2 || known('proof')) return;
-  game.compared = matchingSelection();
-  comparisonFeedback = game.compared ? '' : 'pairNo';
-  selectedSource = '';
-  save();
-  renderComparison();
-  $('compare-result').scrollIntoView({ block: 'center' });
-  $('compare-feedback').focus({ preventScroll: true });
-});
-for (const button of $('source-choice').querySelectorAll('[data-source]')) {
-  button.addEventListener('click', () => {
-    if (!canConnectComparison()) return;
-    selectedSource = button.dataset.source;
-    comparisonFeedback = '';
-    renderComparison();
-  });
-}
-$('connect').addEventListener('click', () => {
-  if (!canConnectComparison() || !selectedSource) return;
-  if (selectedSource !== 'file') {
-    const r = game.run;
-    comparisonFeedback = (r.leaked ? r.leakMicOff : !r.mic) ? 'sourceWrongMicOff' : 'sourceWrong';
-    renderComparison();
-    return;
-  }
-  learn('proof');
-  game.proofMicOff = game.run.leaked ? game.run.leakMicOff : !game.run.mic;
-  if (!game.run.outcome) record('logProof');
-  comparisonFeedback = '';
-  clearJournalPlayback();
-  save();
-  render();
-  renderJournal();
-  $('compare-result').scrollIntoView({ block: 'center' });
-  $('compare-feedback').focus({ preventScroll: true });
-});
 $('journal-open').addEventListener('click', openJournal);
 $('journal-close').addEventListener('click', () => $('journal').close());
-$('journal-swap')?.addEventListener('click', () => {
-  const swap = actionButton('swap');
-  if (!swap) return;
-  journalExitFocus = swap;
-  $('journal').close();
-});
-$('journal-continue')?.addEventListener('click', () => {
-  journalExitFocus = actionButton('mute') ?? actionButton('advance');
-  $('journal').close();
-});
-$('journal-rewind')?.addEventListener('click', () => rewind('logMicCheckRewind'));
 $('journal').addEventListener('close', () => {
   if ($('journal').open) return;
   clearJournalPlayback();
   resumeIncident();
   if (!endingScene) {
-    const swap = !journalHadProof && known('proof') ? actionButton('swap') : null;
     const opener = journalOpener?.isConnected && !journalOpener.hidden ? journalOpener : $('journal-open');
-    const target = journalExitFocus ?? swap ?? opener;
+    const target = journalExitFocus ?? opener;
     target.focus({ preventScroll: target === $('mission') || target === opener || Boolean(mobileActions?.contains(target)) });
   }
   journalExitFocus = null;
@@ -3171,17 +3199,6 @@ $('replay-incident').addEventListener('click', ({ currentTarget: button }) => {
   renderScene();
   playIncident(true, button);
 });
-$('save-excerpt').addEventListener('click', () => {
-  if (monitorSelection !== 'future' || known('leak')) return;
-  learn('leak');
-  game.leakOrigin = 'future';
-  record('excerptLogged');
-  monitorSelection = 'excerptSaved';
-  save();
-  render();
-  if (!$('excerpt-compare').hidden) $('excerpt-compare').focus();
-  else $('monitor-caption').focus({ preventScroll: true });
-});
 $('other-actions-open')?.addEventListener('click', () => {
   if (otherActions.open) return;
   pauseIncident();
@@ -3195,29 +3212,6 @@ otherActions?.addEventListener('close', () => {
   if (!otherActions.returnValue && !$('other-actions-open').hidden) $('other-actions-open').focus({ preventScroll: true });
   resumeIncident();
 });
-function cancelInvestigation() {
-  pendingInvestigation = null;
-  investigationConfirm.close();
-  if (otherActions.open) otherActions.close('decision');
-  revealPanel($('scene'), true);
-  primaryAction()?.focus({ preventScroll: true });
-}
-
-$('investigation-back').addEventListener('click', cancelInvestigation);
-investigationConfirm.addEventListener('cancel', (event) => {
-  event.preventDefault();
-  cancelInvestigation();
-});
-$('investigation-go').addEventListener('click', () => {
-  const choice = pendingInvestigation;
-  pendingInvestigation = null;
-  investigationConfirm.close();
-  if (choice?.run === game.run && canStartBackup(choice.run)) chooseAction(choice.perform);
-});
-investigationConfirm.addEventListener('close', () => {
-  if (!investigationConfirm.open) pendingInvestigation = null;
-  resumeIncident();
-});
 $('review').addEventListener('click', () => {
   if (!pauseIncident()) stopAudio();
   text('review-note', 'reviewNote');
@@ -3226,11 +3220,11 @@ $('review').addEventListener('click', () => {
 });
 $('review-close').addEventListener('click', () => $('review-dialog').close());
 $('review-dialog').addEventListener('close', () => resumeIncident());
-$('review-rewind').addEventListener('click', () => rewind());
+$('review-rewind').addEventListener('click', () => rewind(!game.run.outcome && game.unlocked.includes('clean') ? game.run.goal : ''));
 $('rewind').addEventListener('click', () => rewind());
 $('ending-routes')?.addEventListener('click', (event) => {
   const goal = event.target.closest('button')?.dataset.endingGoal;
-  if (missingEndingGoals().includes(goal)) rewind('', goal);
+  if (missingEndingGoals().includes(goal)) rewind(goal);
 });
 for (const button of $('loop-goals').querySelectorAll('[data-goal]')) {
   button.addEventListener('click', () => {
@@ -3240,14 +3234,6 @@ for (const button of $('loop-goals').querySelectorAll('[data-goal]')) {
     render();
   });
 }
-$('prevention-backup').addEventListener('click', () => {
-  if (!preventionIsShort()) return;
-  game.run.goal = 'backup';
-  save();
-  render();
-  primaryAction()?.focus({ preventScroll: true });
-});
-
 function endingRecordClips(kind, entry) {
   if (kind === 'held') {
     const notice = entry?.briefed ? EXPLAINED_ENDINGS.held : ENDINGS.held;
@@ -3358,7 +3344,7 @@ $('epilogue-close').addEventListener('click', () => $('epilogue').close());
 $('epilogue').addEventListener('close', () => {
   stopAudio();
   render();
-  const back = game.run.outcome ? 'ending-epilogue' : 'menu-epilogue';
+  const back = game.run.outcome && !$('ending-epilogue').hidden ? 'ending-epilogue' : 'menu-epilogue';
   if (back === 'menu-epilogue') $('menu').open = true;
   $(back).focus({ preventScroll: true });
 });
@@ -3449,6 +3435,7 @@ function tickIntro(now) {
 function openIntro() {
   stopAudio();
   intro = { started: performance.now(), shot: null, frame: 0 };
+  $('intro-progress').max = INTRO_LENGTH;
   text('intro-start', 'resume');
   $('intro').showModal();
   tickIntro(performance.now());
@@ -3486,46 +3473,72 @@ $('reset-confirm').addEventListener('click', () => {
   location.replace('./?lang=' + game.language);
 });
 
+// 첫 화면: 12:36 사고를 먼저 보여 주고, 사고 방송을 들으면 반전·되감기 규칙·목표가 이어진다
 function renderFirstBroadcast() {
-  const first = !game.seen && openingTurn();
+  const first = showingOpening();
   document.body.dataset.firstBroadcast = String(first);
   $('first-broadcast').hidden = !first;
   $('game').hidden = first;
   if (!first) return false;
   const held = game.firstBroadcastHeld;
-  $('first-broadcast-scene').dataset.held = String(held);
-  text('first-blue-label', 'classroomState', t('classroomBlue'), t(held ? 'roomAnnouncementPaused' : 'roomWinnerWaiting'));
-  text('first-yellow-label', 'classroomState', t('classroomYellow'), t(held ? 'roomNewQuestionWaiting' : 'roomWinnerWaiting'));
+  const scene = $('first-broadcast-scene');
+  scene.dataset.held = String(held);
+  const time = scene.querySelector('.first-broadcast-meta time');
+  time.textContent = time.dateTime = held ? '12:40' : '12:36';
   text('first-broadcast-status', held ? 'firstBroadcastPaused' : 'firstBroadcastPending');
-  text('first-broadcast-blue', held ? 'firstBroadcastBlueHeld' : 'firstBroadcastBlue');
-  text('first-broadcast-yellow', held ? 'firstBroadcastYellowHeld' : 'firstBroadcastYellow');
+  text('first-blue-label', 'classroomBlue');
+  text('first-yellow-label', 'classroomYellow');
+  text('first-broadcast-blue', 'firstBroadcastBlue');
+  text('first-broadcast-yellow', 'firstBroadcastYellow');
+  scene.querySelector('.first-broadcast-role').hidden = held;
+  scene.querySelector('.first-broadcast-rooms').hidden = held;
+  openingTape.hidden = !held;
+  openingTape.replaceChildren(...(held ? ['firstBroadcastTape', 'firstBroadcastTwist', 'firstBroadcastMe'].map((key) => node('p', t(key))) : []));
   $('first-broadcast-jiu').hidden = !held;
+  text('first-broadcast-jiu', 'firstBroadcastRule');
   const action = $('first-broadcast-action');
   action.textContent = t(held ? 'firstBroadcastRewind' : 'firstBroadcastPause');
   if (held) action.setAttribute('aria-describedby', 'first-broadcast-jiu');
   else action.removeAttribute('aria-describedby');
+  if (manualRecording?.button !== openingListen) text('first-broadcast-listen', held ? 'firstBroadcastAgain' : 'firstBroadcastRead');
   renderSound();
   return true;
+}
+
+function openIncidentTape(quiet) {
+  game.quiet = quiet;
+  game.firstBroadcastHeld = true;
+  save();
+  renderFirstBroadcast();
+  window.scrollTo(0, 0);
+  if (!quiet) playAudio('future', true, null, { button: openingListen });
 }
 
 $('first-broadcast-action').addEventListener('click', () => {
   if ($('first-broadcast').hidden) return;
   if (!game.firstBroadcastHeld) {
-    game.firstBroadcastHeld = true;
-    save();
-    renderFirstBroadcast();
-    playAudio('yellowReply');
+    openIncidentTape(false);
     return;
   }
+  stopAudio();
   game.seen = true;
+  game.openingVersion = OPENING_VERSION;
   game.firstBroadcastHeld = false;
   learn('leak');
-  game.leakOrigin = 'future';
+  if (!game.leakOrigin) game.leakOrigin = 'future';
   save();
   render();
   window.scrollTo(0, 0);
-  primaryAction()?.focus({ preventScroll: true });
-  playAudio('opening');
+  $('game-title').focus({ preventScroll: true });
+});
+openingListen.addEventListener('click', () => {
+  if (!game.firstBroadcastHeld) {
+    openIncidentTape(true);
+    return;
+  }
+  game.quiet = false;
+  save();
+  if (!stopRecording(openingListen)) playAudio('future', true, null, { button: openingListen });
 });
 
 function renderLanguage() {
@@ -3590,7 +3603,10 @@ window.addEventListener('pageshow', (event) => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') rememberListeningPositions();
 });
-mobileClock.addEventListener('change', render);
+mobileClock.addEventListener('change', () => {
+  if (manualRecording) stopAudio();
+  render();
+});
 if (mobileActions && typeof ResizeObserver === 'function') new ResizeObserver(updateDockHeight).observe(mobileActions);
 if (game.run.endingCheckpoint && $('ending-resume')) {
   const checkpoint = game.run.endingCheckpoint;
@@ -3621,11 +3637,11 @@ if (game.run.endingCheckpoint && $('ending-resume')) {
 } else if (game.run.queued && !game.run.outcome && !game.run.answersClosed && game.run.questionDelivered && !game.run.classroomAnswersReady) {
   startClassrooms('clean');
 } else {
+  if (answersWaiting(game.run)) collectAnswers(game.run);
+  // 예전 판에서 복도에 나가 있던 회차는 방송실에서 이어 간다
+  if (investigating()) game.run.room = 'studio';
   if (awaitingAnnouncementCheck(game.run)) startAnnouncementSignals(game.run);
   render();
 }
 if (showingAnnouncementPrep(game.run)) revealPanel($('announcement-check'), true);
-window.addEventListener('pageshow', () => {
-  if (lateQueueInspection()) revealPanel($('scene'));
-});
 save();
